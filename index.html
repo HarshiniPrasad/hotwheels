@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Hot Wheels garage</title>
+<meta name="claude:search" content="A personal diecast car collection catalogue for phone and desktop, styled as a futuristic neon race garage. Snap or upload photos of each car, add its details, browse them in a swipeable photo gallery, and search, filter and sort the grid. Mark cars as owned or on the wishlist and flag treasure hunts. Dark carbon background, glowing cyan and red racing accents, HUD-style counters.">
+<meta name="theme-color" content="#06070c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Garage">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Exo+2:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: night race, high-tech pit garage, collector's pride
+   IDEA: a futuristic pit-lane HUD; each car parked in a glowing bay
+   PICTURE: neon perspective track racing to the horizon behind the title, cars as lit display bays
+   COLOUR+TYPE: carbon black, electric cyan, race red, flash yellow; Orbitron + Exo 2
+   LAYOUT: hero with HUD counters, sticky control strip, grid of angled bays */
+:root{color-scheme:dark;--bg:#06070c;--bg2:#0c0f1a;--card:#10141f;--ink:#eef3ff;--mute:#8d97b5;--cy:#00e5ff;--rd:#ff2d55;--ye:#ffd60a;--line:#1d2335}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background-color:var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 "Exo 2",system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(1200px 500px at 80% -10%,rgb(0 229 255/.08),transparent),repeating-linear-gradient(135deg,rgb(255 255 255/.015) 0 2px,transparent 2px 6px)}
+h1,h2,.disp{font-family:Orbitron,Impact,sans-serif;font-weight:800;line-height:1.05;letter-spacing:.02em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{position:relative;overflow:hidden;padding:calc(clamp(28px,5vw,56px) + env(safe-area-inset-top)) max(5vw,16px) clamp(26px,4vw,44px);border-bottom:1px solid var(--line);min-height:260px}
+.track{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero>*:not(.track){position:relative;z-index:1}
+.hero h1{margin:0;font-size:clamp(30px,6.4vw,54px);font-weight:900;text-wrap:balance;max-width:14ch;background:linear-gradient(90deg,#fff 30%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgb(0 229 255/.35))}
+.hero p{margin:8px 0 0;color:var(--mute);max-width:46ch}
+.hud{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:10px;margin-top:22px}
+.g{background:rgb(12 15 26/.75);backdrop-filter:blur(6px);border:1px solid var(--line);padding:10px 12px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));position:relative}
+.g::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.g b{display:block;font-family:Orbitron,sans-serif;font-size:clamp(22px,4vw,30px);font-weight:900;color:var(--c);text-shadow:0 0 14px var(--c);line-height:1.1}
+.g span{font-size:13px;color:var(--mute)}
+.out{position:absolute!important;top:calc(14px + env(safe-area-inset-top));right:max(5vw,16px);z-index:2!important;background:transparent;border:1px solid #2b3450;color:var(--mute);min-height:36px;padding:0 12px;font-size:14px}
+.track .ln{stroke-dasharray:14 22;animation:run 1.1s linear infinite}
+@keyframes run{to{stroke-dashoffset:-36}}
+</style>
+<header class="hero">
+  <svg class="track" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00e5ff" stop-opacity="0"/><stop offset="1" stop-color="#00e5ff" stop-opacity=".55"/></linearGradient>
+      <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0f1a" stop-opacity="0"/><stop offset="1" stop-color="#121a2e"/></linearGradient>
+      <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff2d55" stop-opacity=".55"/><stop offset="1" stop-color="#ff2d55" stop-opacity="0"/></radialGradient>
+    </defs>
+    <circle cx="900" cy="120" r="170" fill="url(#sun)"/>
+    <g stroke="url(#fade)" stroke-width="1.2" fill="none">
+      <path d="M900 120L300 330M900 120L520 330M900 120L740 330M900 120L1060 330M900 120L1280 330M900 120L1500 330"/>
+      <path d="M560 240H1240M680 190H1120M760 160H1040M820 142H980" opacity=".6"/>
+    </g>
+    <path d="M900 120L660 330H1140Z" fill="url(#road)"/>
+    <path class="ln" d="M900 122L900 330" stroke="#ffd60a" stroke-width="3" opacity=".8"/>
+    <path d="M900 120L660 330M900 120L1140 330" stroke="#ff2d55" stroke-width="2.5" opacity=".9"/>
+  </svg>
+  <button class="out" id="signOut" hidden>Sign out</button>
+  <h1>My Hot Wheels garage</h1>
+  <p>Snap it, name it, park it. Every car gets its own bay.</p>
+  <div class="hud" id="stats">
+    <div class="g" style="--c:var(--cy)"><b id="sOwned">0</b><span>owned</span></div>
+    <div class="g" style="--c:var(--rd)"><b id="sWish">0</b><span>wishlist</span></div>
+    <div class="g" style="--c:var(--ye)"><b id="sTH">0</b><span>treasure hunts</span></div>
+  </div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:rgb(6 7 12/.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border:1px solid #2b3450;background:var(--bg2);font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:background .15s,box-shadow .15s}
+.btn:hover{background:#161c2e}
+.btn.go{background:var(--cy);border-color:var(--cy);color:#00161a;box-shadow:0 0 22px rgb(0 229 255/.45)}
+.btn.go:hover{background:#5ff0ff}
+.snap{font-size:17px;padding:0 20px}
+.btn.sm{min-height:38px;padding:0 12px}
+.btn:disabled{opacity:.5}
+.search{flex:1 1 180px;min-height:44px;border:1px solid #2b3450;background:var(--bg2);padding:0 14px;border-radius:0}
+.search:focus{border-color:var(--cy)}
+.sel{min-height:44px;border:1px solid #2b3450;background:var(--bg2);padding:0 10px;border-radius:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+.chip{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid #2b3450;background:transparent;font-weight:500;color:var(--mute)}
+.chip[aria-pressed=true]{color:var(--cy);border-color:var(--cy);box-shadow:inset 0 0 12px rgb(0 229 255/.25)}
+.seg{display:flex;border:1px solid #2b3450;min-height:44px}
+.seg button{border:0;background:transparent;padding:0 14px;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--cy);color:#00161a}
+.status{padding:10px max(5vw,16px);color:var(--mute);font-size:14px;min-height:20px}
+</style>
+<div class="bar">
+  <label class="btn go snap" for="snap">📷 Snap a car</label>
+  <input type="file" id="snap" accept="image/*" capture="environment" hidden>
+  <button class="btn" id="addBtn">+ Add by hand</button>
+  <label class="btn" for="bulk">Add many photos</label>
+  <input type="file" id="bulk" accept="image/*" multiple hidden>
+  <input class="search" id="q" type="search" placeholder="Search name, series, colour…" aria-label="Search">
+  <select class="sel" id="sort" aria-label="Sort">
+    <option value="new">Newest added</option>
+    <option value="name">Name A–Z</option>
+    <option value="year">Year</option>
+    <option value="series">Series</option>
+  </select>
+  <div class="seg" role="group" aria-label="View"><button id="vList" aria-pressed="true">Cards</button><button id="vGal" aria-pressed="false">Gallery</button></div>
+  <div class="chips" id="chips">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="owned" aria-pressed="false">Owned</button>
+    <button class="chip" data-f="wish" aria-pressed="false">Wishlist</button>
+    <button class="chip" data-f="th" aria-pressed="false">Treasure hunts</button>
+    <button class="chip" data-f="nophoto" aria-pressed="false">Needs details</button>
+  </div>
+</div>
+<div class="status" id="status" role="status">Opening your garage…</div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;padding:6px max(5vw,16px) 64px;max-width:1240px;margin:0 auto}
+@media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.car{position:relative;background:var(--card);border:0;display:flex;flex-direction:column;text-align:left;padding:1px;width:100%;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));background:linear-gradient(150deg,#2b3450,#10141f 40%,#10141f 70%,#2b3450);transition:transform .2s,filter .2s}
+.car:hover{transform:translateY(-3px);filter:drop-shadow(0 0 14px rgb(0 229 255/.45));background:linear-gradient(150deg,var(--cy),#10141f 45%,#10141f 70%,var(--rd))}
+.car>*{background:var(--card)}
+.ph{aspect-ratio:4/3;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 120%,rgb(0 229 255/.25),transparent 60%),linear-gradient(#0c1222,#070a12)!important;clip-path:polygon(0 0,calc(100% - 15px) 0,100% 15px,100% 100%,0 100%)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 60%,rgb(6 7 12/.6)),repeating-linear-gradient(0deg,rgb(255 255 255/.03) 0 1px,transparent 1px 3px);pointer-events:none}
+.ph svg{width:62%;filter:drop-shadow(0 0 10px rgb(0 229 255/.6))}
+.tag{position:absolute;z-index:1;top:8px;left:8px;background:var(--ye);color:#111;font:700 11px Orbitron,sans-serif;letter-spacing:.04em;padding:3px 8px;box-shadow:0 0 12px rgb(255 214 10/.6)}
+.tag.w{background:var(--rd);color:#fff;left:auto;right:18px;box-shadow:0 0 12px rgb(255 45 85/.6)}
+.info{padding:10px 12px 12px;border-top:2px solid var(--cy);box-shadow:0 -6px 14px -6px rgb(0 229 255/.5);clip-path:polygon(0 0,100% 0,100% 100%,15px 100%,0 calc(100% - 15px))}
+.info h3{margin:0;font-size:15px;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+.info p{margin:3px 0 0;font-size:13px;color:var(--mute)}
+.grid.gal{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}
+@media(max-width:420px){.grid.gal{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}}
+.tile{aspect-ratio:1;border:0;padding:0;background:#0c1222;position:relative;overflow:hidden}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.tile:hover img{transform:scale(1.06)}
+.tile .tag{top:5px;left:5px}
+.empty{grid-column:1/-1;text-align:center;padding:56px 16px;color:var(--mute);border:1px dashed #2b3450}
+.empty .disp{font-size:22px;color:var(--cy);margin-bottom:8px;text-shadow:0 0 14px rgb(0 229 255/.5)}
+</style>
+<main class="grid" id="grid"></main>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:20;background:rgb(2 3 8/.75);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center}
+.dlg.open{display:flex}
+.sheet{background:var(--bg2);width:min(560px,100%);max-height:94vh;overflow:auto;padding:20px 18px 28px;border-top:2px solid var(--cy);box-shadow:0 -10px 40px rgb(0 229 255/.18)}
+@media(min-width:640px){.dlg{align-items:center}.sheet{border:1px solid #2b3450;border-top:2px solid var(--cy);clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,20px 100%,0 calc(100% - 20px))}}
+.sheet h2{font-size:20px;margin:0 0 14px;color:var(--cy)}
+.pick{display:block;aspect-ratio:4/3;border:1px dashed var(--cy);background:#070a12;overflow:hidden;position:relative;cursor:pointer}
+.pick img{width:100%;height:100%;object-fit:cover}
+.pick span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--cy);text-align:center;padding:10px}
+.ai{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--mute)}
+.ai span{flex:1 1 160px}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.fl label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--mute)}
+.fl .full{grid-column:1/-1}
+.fl input,.fl select,.fl textarea{min-height:44px;border:1px solid #2b3450;background:var(--card);padding:8px 12px;font-weight:400;color:var(--ink);border-radius:0}
+.fl input:focus,.fl select:focus,.fl textarea:focus{border-color:var(--cy)}
+.fl label.chk{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink)}
+.fl label.chk input{width:22px;height:22px;min-height:0;accent-color:var(--ye)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.acts .sp{flex:1}
+.btn.del{border-color:var(--rd);color:var(--rd)}
+.err{color:var(--rd);font-weight:600;margin-top:8px;min-height:1em}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <form class="sheet" id="form">
+    <h2 id="dlgT">Add a car</h2>
+    <label class="pick" id="pick" for="photo"><span id="pickTxt">Tap to take or choose a photo</span><img id="prev" alt="" hidden></label>
+    <input type="file" id="photo" accept="image/*" hidden>
+    <div class="fl">
+      <label class="full">Name<input id="fName" placeholder="e.g. '67 Camaro" autocomplete="off"></label>
+      <label>Series<input id="fSeries" placeholder="e.g. HW Dream Garage" autocomplete="off"></label>
+      <label>Year<input id="fYear" inputmode="numeric" placeholder="2024" autocomplete="off"></label>
+      <label>Colour<input id="fColor" placeholder="Red" autocomplete="off"></label>
+      <label>Condition<select id="fCond"><option value="">—</option><option>Carded (in pack)</option><option>Loose – mint</option><option>Loose – played with</option><option>Damaged</option></select></label>
+      <label>Status<select id="fStatus"><option value="owned">Owned</option><option value="wish">Wishlist</option></select></label>
+      <label>How many<input id="fQty" inputmode="numeric" placeholder="1" autocomplete="off"></label>
+      <label class="chk full"><input type="checkbox" id="fTH"> Treasure hunt / super treasure hunt</label>
+      <label class="full">Notes<textarea id="fNotes" rows="2" placeholder="Where you got it, price, toy number…"></textarea></label>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="acts">
+      <button type="button" class="btn del" id="delBtn" hidden>Delete</button>
+      <span class="sp"></span>
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button type="submit" class="btn go" id="save">Save</button>
+    </div>
+  </form>
+</div>
+
+<style>
+.lb{position:fixed;inset:0;z-index:15;background:#020308;display:none;flex-direction:column}
+.lb.open{display:flex}
+.lbTop{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.lbTop span{flex:1;color:var(--mute);font:600 14px Orbitron,sans-serif}
+.strip{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;flex-direction:column;min-height:0}
+.sl div{flex:1;min-height:0;display:grid;place-items:center;padding:10px}
+.sl img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 30px rgb(0 229 255/.25))}
+.sl figcaption{padding:14px 18px 22px;border-top:2px solid var(--cy);background:var(--bg2)}
+.sl figcaption b{display:block;font:800 18px/1.2 Orbitron,sans-serif}
+.sl figcaption small{color:var(--mute);font-size:14px}
+.nav{position:absolute;top:50%;width:44px;height:64px;border:1px solid #2b3450;background:rgb(12 15 26/.7);font-size:26px;color:var(--cy)}
+.nav.p{left:8px}.nav.n{right:8px}
+@media(max-width:600px){.nav{display:none}}
+</style>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo gallery">
+  <div class="lbTop"><span id="lbCount"></span><button class="btn sm" id="lbEdit">Edit</button><button class="btn sm" id="lbX" aria-label="Close">✕</button></div>
+  <div class="strip" id="strip"></div>
+  <button class="nav p" id="lbPrev" aria-label="Previous">‹</button><button class="nav n" id="lbNext" aria-label="Next">›</button>
+</div>
+
+<div class="dlg" id="login" role="dialog" aria-modal="true" aria-labelledby="loginT">
+  <form class="sheet" id="loginForm">
+    <h2 id="loginT">Sign in to your garage</h2>
+    <p style="color:var(--mute);margin:0 0 6px">Sign in once on each phone or computer. Your cars sync between them.</p>
+    <div class="fl">
+      <label class="full">Email<input id="lEmail" type="email" autocomplete="email" required></label>
+      <label class="full">Password<input id="lPass" type="password" autocomplete="current-password" minlength="6" required></label>
+    </div>
+    <div class="err" id="lErr"></div>
+    <div class="acts"><button type="button" class="btn" id="lNew">Create account</button><span class="sp"></span><button type="submit" class="btn go" id="lGo">Sign in</button></div>
+  </form>
+</div>
+
+<div class="dlg" id="cfm" role="dialog" aria-modal="true">
+  <div class="sheet"><h2>Delete this car?</h2><p id="cfmTxt"></p>
+    <div class="acts"><span class="sp"></span><button class="btn" id="cfmNo">Keep it</button><button class="btn go" id="cfmYes" style="background:var(--rd);border-color:var(--rd);color:#fff;box-shadow:0 0 22px rgb(255 45 85/.45)">Delete</button></div>
+  </div>
+</div>
+
+
+
+<script>
+/* ====== YOUR SUPABASE KEYS — paste them here (see README) ====== */
+const SUPABASE_URL = "https://xdozsfyzvwjnpscahlum.supabase.co";      // e.g. "https://abcdxyz.supabase.co"
+const SUPABASE_KEY = "sb_publishable_sB8OvDsB6-FG05GnC90XDQ_KfpN6k7s";      // the "anon" / "publishable" key
+/* ============================================================== */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CAR='<svg viewBox="0 0 120 50" fill="#1b2440" stroke="#00e5ff" stroke-width="1.5"><path d="M8 34c0-6 4-9 10-10l18-3 14-10c4-3 8-4 13-4h18c6 0 10 2 14 6l8 9c6 1 9 4 9 9v5H8z"/><circle cx="30" cy="40" r="9" fill="#06070c" stroke="#00e5ff" stroke-width="3"/><circle cx="92" cy="40" r="9" fill="#06070c" stroke="#00e5ff" stroke-width="3"/></svg>';
+const FIELDS=['name','series','year','color','cond','status','qty','th','notes','photo','added'];
+let sb=null,me=null,cars=[],shown=[],gal=[],filter='all',view='cards',editing=null,newPhoto=null,shrunk=null,busy=false;
+try{if(localStorage.getItem('hwView')==='gal')view='gal'}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status=t=>{$('status').textContent=t};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const src=p=>esc(SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/public/photos/'+String(p).split('/').map(encodeURIComponent).join('/'));
+const sub=c=>[c.series,c.year,c.color].filter(Boolean).join(' · ')+((+c.qty>1)?' · ×'+c.qty:'');
+
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  shown=cars.filter(c=>{
+    if(filter==='owned'&&c.status==='wish')return false;
+    if(filter==='wish'&&c.status!=='wish')return false;
+    if(filter==='th'&&!c.th)return false;
+    if(filter==='nophoto'&&c.name&&c.photo)return false;
+    if(!q)return true;
+    return [c.name,c.series,c.color,c.year,c.notes,c.cond].join(' ').toLowerCase().includes(q);
+  });
+  const by={new:(a,b)=>(b.added||0)-(a.added||0),name:(a,b)=>(a.name||'~').localeCompare(b.name||'~'),year:(a,b)=>(+b.year||0)-(+a.year||0),series:(a,b)=>(a.series||'~').localeCompare(b.series||'~')}[$('sort').value];
+  shown.sort(by);
+  const owned=cars.filter(c=>c.status!=='wish');
+  $('sOwned').textContent=owned.reduce((n,c)=>n+(+c.qty||1),0);
+  $('sWish').textContent=cars.length-owned.length;
+  $('sTH').textContent=cars.filter(c=>c.th).length;
+  $('vList').setAttribute('aria-pressed',view==='cards');$('vGal').setAttribute('aria-pressed',view==='gal');
+  const g=$('grid');g.classList.toggle('gal',view==='gal');
+  gal=shown.filter(c=>c.photo);
+  if(!shown.length||(view==='gal'&&!gal.length)){
+    g.innerHTML=!cars.length?'<div class="empty"><div class="disp">Your garage is empty</div>Tap <b>📷 Snap a car</b> to photograph your first one, or <b>Add many photos</b> to bring in a batch from your camera roll.</div>'
+      :view==='gal'&&shown.length?'<div class="empty"><div class="disp">No photos yet</div>Cars without a photo only show in Cards view.</div>'
+      :'<div class="empty"><div class="disp">No matches</div>Try another search or filter.</div>';
+    return;
+  }
+  if(view==='gal'){
+    g.innerHTML=gal.map((c,i)=>`<button class="tile" data-i="${i}" aria-label="${esc(c.name||'Unnamed car')}"><img loading="lazy" alt="" src="${src(c.photo)}">${c.th?'<span class="tag">TH</span>':''}</button>`).join('');
+    return;
+  }
+  g.innerHTML=shown.map(c=>`<button class="car" data-id="${esc(c.id)}"><div class="ph">${c.photo?`<img loading="lazy" alt="" src="${src(c.photo)}">`:CAR}${c.th?'<span class="tag">TH</span>':''}${c.status==='wish'?'<span class="tag w">Wishlist</span>':''}</div><div class="info"><h3>${esc(c.name)||'<i>Unnamed car</i>'}</h3><p>${esc(sub(c))||'Tap to add details'}</p></div></button>`).join('');
+}
+
+/* ---------- data (Supabase) ---------- */
+async function load(){
+  status('Loading your cars…');
+  const {data,error}=await sb.from('cars').select('*');
+  if(error){status('Couldn’t load your cars: '+error.message);return}
+  cars=data||[];
+  status(cars.length?`${cars.length} car${cars.length===1?'':'s'} in your garage`:'');
+  render();
+}
+async function saveCar(c){
+  const row={id:c.id};for(const k of FIELDS)row[k]=c[k]??null;
+  row.th=!!c.th;row.added=c.added||Date.now();row.status=c.status||'owned';
+  const {data,error}=await sb.from('cars').upsert(row).select().single();
+  if(error)throw new Error(error.message);
+  const i=cars.findIndex(x=>x.id===data.id);if(i>=0)cars[i]=data;else cars.push(data);
+  render();
+}
+async function upload(blob){
+  const path=`${me.id}/${uid()}.jpg`;
+  const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg'});
+  if(error)throw new Error('Photo upload failed: '+error.message);
+  return path;
+}
+
+/* ---------- sign in ---------- */
+function showLogin(){$('login').classList.add('open');$('signOut').hidden=true}
+async function signedIn(user){
+  me=user;$('login').classList.remove('open');$('signOut').hidden=false;await load();
+}
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault();$('lErr').textContent='';$('lGo').disabled=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
+  $('lGo').disabled=false;
+  if(error)return $('lErr').textContent=error.message;
+  signedIn(data.user);
+};
+$('lNew').onclick=async()=>{
+  if(!$('loginForm').reportValidity())return;
+  $('lErr').textContent='';
+  const {data,error}=await sb.auth.signUp({email:$('lEmail').value.trim(),password:$('lPass').value});
+  if(error)return $('lErr').textContent=error.message;
+  if(data.session)signedIn(data.user);
+  else $('lErr').textContent='Check your email and tap the confirm link, then come back and sign in.';
+};
+$('signOut').onclick=async()=>{await sb.auth.signOut();me=null;cars=[];render();showLogin()};
+
+/* ---------- gallery viewer ---------- */
+let lbIds=[];
+function openLb(i){
+  lbIds=gal.map(c=>c.id);
+  $('strip').innerHTML=gal.map(c=>`<figure class="sl"><div><img alt="" src="${src(c.photo)}"></div><figcaption><b>${esc(c.name)||'Unnamed car'}</b><small>${esc(sub(c))||'No details yet'}${c.th?' · Treasure hunt':''}${c.status==='wish'?' · Wishlist':''}</small></figcaption></figure>`).join('');
+  $('lb').classList.add('open');document.body.style.overflow='hidden';
+  requestAnimationFrame(()=>{const st=$('strip');st.scrollLeft=i*st.clientWidth;count()});
+}
+const cur=()=>{const st=$('strip');return Math.round(st.scrollLeft/Math.max(1,st.clientWidth))};
+function count(){$('lbCount').textContent=lbIds.length?`${cur()+1} / ${lbIds.length}`:''}
+function go(d){const st=$('strip');const i=Math.max(0,Math.min(lbIds.length-1,cur()+d));st.scrollTo({left:i*st.clientWidth,behavior:'smooth'})}
+function closeLb(){$('lb').classList.remove('open');document.body.style.overflow=''}
+$('strip').addEventListener('scroll',count,{passive:true});
+$('lbPrev').onclick=()=>go(-1);$('lbNext').onclick=()=>go(1);$('lbX').onclick=closeLb;
+$('lbEdit').onclick=()=>{const c=cars.find(x=>x.id===lbIds[cur()]);closeLb();if(c)openForm(c)};
+
+/* ---------- photos ---------- */
+async function shrink(file){
+  try{
+    const bmp=await createImageBitmap(file);
+    const m=1400,k=Math.min(1,m/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85));
+    if(b)return b;
+  }catch(e){}
+  if(/^image\/(jpeg|png|webp|gif)$/.test(file.type))return file;
+  throw new Error('That photo format can’t be read here. Try a JPEG or PNG.');
+}
+
+/* ---------- form ---------- */
+function openForm(c){
+  editing=c||null;newPhoto=null;shrunk=null;$('err').textContent='';
+  $('dlgT').textContent=c?'Edit car':'Add a car';
+  $('fName').value=c?.name||'';$('fSeries').value=c?.series||'';$('fYear').value=c?.year||'';
+  $('fColor').value=c?.color||'';$('fCond').value=c?.cond||'';$('fStatus').value=c?.status||'owned';
+  $('fQty').value=c?.qty||'';$('fTH').checked=!!c?.th;$('fNotes').value=c?.notes||'';
+  setPrev(c?.photo?SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/public/photos/'+c.photo:null);
+  $('delBtn').hidden=!c;$('photo').value='';
+  $('dlg').classList.add('open');
+}
+function setPrev(u){const p=$('prev');if(u){p.src=u;p.hidden=false;$('pickTxt').hidden=true}else{p.hidden=true;p.removeAttribute('src');$('pickTxt').hidden=false}}
+async function usePhoto(f){newPhoto=f;shrunk=null;setPrev(URL.createObjectURL(f));try{shrunk=await shrink(f)}catch(e){$('err').textContent=e.message}}
+const close=()=>{$('dlg').classList.remove('open');editing=null};
+const ready=()=>{if(!me){showLogin();return false}return true};
+
+$('addBtn').onclick=()=>{if(ready())openForm()};
+$('snap').onchange=async()=>{const f=$('snap').files[0];$('snap').value='';if(!f||!ready())return;openForm();await usePhoto(f);$('fName').focus()};
+$('cancel').onclick=close;
+$('dlg').onclick=e=>{if(e.target===$('dlg'))close()};
+$('photo').onchange=()=>{const f=$('photo').files[0];if(f)usePhoto(f)};
+$('grid').onclick=e=>{
+  const t=e.target.closest('.tile');if(t)return openLb(+t.dataset.i);
+  const b=e.target.closest('.car');if(!b)return;const c=cars.find(x=>x.id===b.dataset.id);if(c)openForm(c);
+};
+$('vList').onclick=()=>{view='cards';try{localStorage.setItem('hwView','cards')}catch(e){}render()};
+$('vGal').onclick=()=>{view='gal';try{localStorage.setItem('hwView','gal')}catch(e){}render()};
+$('q').oninput=render;$('sort').onchange=render;
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.f;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()};
+document.addEventListener('keydown',e=>{
+  if($('lb').classList.contains('open')&&!$('dlg').classList.contains('open')){if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1);if(e.key==='Escape')closeLb();return}
+  if(e.key==='Escape'){close();$('cfm').classList.remove('open')}
+});
+
+$('form').onsubmit=async e=>{
+  e.preventDefault();if(busy||!me)return;busy=true;$('save').textContent='Saving…';$('err').textContent='';
+  try{
+    const c=editing?{...editing}:{id:uid(),added:Date.now()};
+    const old=c.photo;
+    if(newPhoto)c.photo=await upload(shrunk||await shrink(newPhoto));
+    Object.assign(c,{name:$('fName').value.trim(),series:$('fSeries').value.trim(),year:$('fYear').value.trim(),color:$('fColor').value.trim(),cond:$('fCond').value,status:$('fStatus').value,qty:$('fQty').value.trim(),th:$('fTH').checked,notes:$('fNotes').value.trim()});
+    await saveCar(c);
+    if(newPhoto&&old)sb.storage.from('photos').remove([old]);
+    close();status('Parked! Tap 📷 Snap a car for the next one.');
+  }catch(err){$('err').textContent=err.message||'Couldn’t save — try again.'}
+  busy=false;$('save').textContent='Save';
+};
+
+$('delBtn').onclick=()=>{$('cfmTxt').textContent=(editing?.name||'This car')+' will be removed from your list.';$('cfm').classList.add('open')};
+$('cfmNo').onclick=()=>$('cfm').classList.remove('open');
+$('cfmYes').onclick=async()=>{
+  const c=editing;$('cfm').classList.remove('open');if(!c)return;
+  const {error}=await sb.from('cars').delete().eq('id',c.id);
+  if(error)return $('err').textContent='Couldn’t delete: '+error.message;
+  if(c.photo)sb.storage.from('photos').remove([c.photo]);
+  cars=cars.filter(x=>x.id!==c.id);close();render();
+};
+
+$('bulk').onchange=async()=>{
+  const files=[...$('bulk').files];$('bulk').value='';
+  if(!files.length||!ready())return;
+  let ok=0,bad=0;
+  for(const [i,f] of files.entries()){
+    status(`Uploading photo ${i+1} of ${files.length}…`);
+    try{const p=await upload(await shrink(f));await saveCar({id:uid(),added:Date.now()+i,photo:p,status:'owned'});ok++}catch(e){bad++}
+  }
+  status(`Added ${ok} car${ok===1?'':'s'}${bad?`, ${bad} failed`:''}. Tap “Needs details” to name them.`);
+};
+
+render();
+if(!SUPABASE_URL||!SUPABASE_KEY||!window.supabase){
+  status(!window.supabase?'Couldn’t load — check your internet connection.':'Setup needed: paste your Supabase URL and key at the bottom of index.html (see README).');
+}else{
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb.auth.getSession().then(({data})=>{if(data.session)signedIn(data.session.user);else{status('');showLogin()}});
+}
+}
+
+</script>
+</body>
+</html>
