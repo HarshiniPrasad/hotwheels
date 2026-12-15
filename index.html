@@ -54,6 +54,7 @@ button,label[for]{cursor:pointer}
 .tab b{font:600 12px Orbitron,sans-serif;color:var(--mute);margin-left:6px}
 @media(max-width:700px){
   .nav .wrap{gap:0 8px;padding-bottom:2px}
+  .tab b{display:none}
   .tabs{order:3;width:100%;border-top:1px solid var(--line)}
   .tab{flex:1;padding:0 6px}
   .tab[aria-selected=true]::after{left:20%;right:20%}
@@ -69,6 +70,7 @@ button,label[for]{cursor:pointer}
       <button class="tab" role="tab" data-t="col" aria-selected="true">Collection<b id="nCol">0</b></button>
       <button class="tab" role="tab" data-t="gal" aria-selected="false">Gallery</button>
       <button class="tab" role="tab" data-t="wish" aria-selected="false">Wishlist<b id="nWish">0</b></button>
+      <button class="tab" role="tab" data-t="chk" aria-selected="false">Checklists</button>
     </div>
     <label class="btn go" for="addFile">+ Add car</label>
     <input type="file" id="addFile" accept="image/*" hidden>
@@ -134,6 +136,7 @@ button,label[for]{cursor:pointer}
 @media(max-width:600px){.search{flex:1 1 100%;order:3}.tools h2{font-size:18px}}
 </style>
 <main class="wrap">
+<div id="colView">
   <div class="tools">
     <h2 id="secT">Collection<small id="secN"></small></h2>
     <input class="search" id="q" type="search" placeholder="Search name, series, colour…" aria-label="Search">
@@ -181,6 +184,57 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
 .empty .disp{font-size:22px;color:var(--cy);margin-bottom:8px;text-shadow:0 0 14px rgb(0 229 255/.5)}
 </style>
   <div class="grid" id="grid"></div>
+</div>
+
+<style>
+.ck-top{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding-block:22px 6px}
+.ck-top h2{font-size:20px;margin:0 auto 0 0}
+.ck-sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;margin:8px 0 14px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--cy)}
+.ck-sum b{font:900 clamp(26px,5vw,36px)/1 Orbitron,sans-serif;color:var(--cy);text-shadow:0 0 14px rgb(0 229 255/.5);grid-row:span 2}
+.ck-sum span{color:var(--mute);font-size:14px}
+.bar{height:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.ser{border:1px solid var(--line);background:var(--card);margin-bottom:10px}
+.ser>summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 14px;cursor:pointer;align-items:center}
+.ser>summary::-webkit-details-marker{display:none}
+.ser>summary h3{margin:0;font-size:16px;font-weight:700}
+.ser>summary .n{font:700 14px Orbitron,sans-serif;color:var(--mute);white-space:nowrap}
+.ser.done>summary .n{color:var(--ye);text-shadow:0 0 10px rgb(255 214 10/.6)}
+.ser>summary .bar{grid-column:1/-1}
+.ser[open]>summary{border-bottom:1px solid var(--line)}
+.slot{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
+.slot:last-child{border-bottom:0}
+.slot .th{width:56px;aspect-ratio:4/3;background:#070a12;object-fit:cover;display:block}
+.slot .no{font:700 12px Orbitron,sans-serif;color:var(--mute)}
+.slot .nm{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.slot .meta{font-size:12px;color:var(--mute)}
+.slot.have .nm::before{content:"✓ ";color:var(--cy)}
+.slot .acts2{display:flex;gap:6px}
+.slot .btn.sm{min-height:36px;padding:0 10px;font-size:13px}
+.btn.have{border-color:var(--cy);color:var(--cy)}
+.btn.want{border-color:var(--rd);color:var(--rd)}
+.attrib{font-size:13px;color:var(--mute);padding:10px 0 50px}
+.attrib a{color:var(--cy)}
+@media(max-width:460px){.slot{grid-template-columns:48px minmax(0,1fr)}.slot .th{width:48px}.slot .acts2{grid-column:2}}
+</style>
+<section id="chkView" hidden>
+  <div class="ck-top">
+    <h2>Checklists</h2>
+    <select class="sel" id="cYear" aria-label="Year"></select>
+    <input class="search" id="cQ" type="search" placeholder="Search series or car…" aria-label="Search checklist">
+  </div>
+  <div class="row2" style="padding-bottom:4px">
+    <div id="cChips" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="chip" data-f="all" aria-pressed="true">All series</button>
+      <button class="chip" data-f="started" aria-pressed="false">Started</button>
+      <button class="chip" data-f="missing" aria-pressed="false">Show only missing</button>
+    </div>
+  </div>
+  <div class="status" id="cStatus" role="status"></div>
+  <div class="prog" id="cProg" hidden style="margin-bottom:14px"><i></i></div>
+  <div id="cSum"></div>
+  <div id="cList"></div>
+  <p class="attrib">Car lists come from the fan-made <a href="https://hotwheels.fandom.com/" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA) and can have gaps or mistakes. Cars count as yours when the name and year match a car in your garage.</p>
+</section>
 </main>
 
 <style>
@@ -250,11 +304,14 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
       <div class="prog" id="readProg" hidden style="flex-basis:100%"><i></i></div>
     </div>
     <div class="fl">
-      <label class="full">Name<input id="fName" placeholder="e.g. '67 Camaro" autocomplete="off"></label>
+      <label class="full">Name<span style="display:flex;gap:8px"><input id="fName" placeholder="e.g. '67 Camaro" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="lookBtn">📖 Look up</button></span></label>
       <div class="sugg" id="sugg" hidden></div>
+      <div class="sugg" id="wiki" hidden></div>
       <div class="tip" id="tip" hidden>Name not right? Tap and hold the Name box → <b>Scan Text</b>, then point your camera at the name on the card.</div>
       <label>Series<input id="fSeries" placeholder="e.g. HW Dream Garage" autocomplete="off"></label>
       <label>Year<input id="fYear" inputmode="numeric" placeholder="2024" autocomplete="off"></label>
+      <label>Series #<input id="fSno" placeholder="3/5" autocomplete="off"></label>
+      <label>Toy # / Col #<input id="fToy" placeholder="HTB49 · 006" autocomplete="off"></label>
       <label>Colour<input id="fColor" placeholder="Red" autocomplete="off"></label>
       <label>Condition<select id="fCond"><option value="">—</option><option>Carded (in pack)</option><option>Loose – mint</option><option>Loose – played with</option><option>Damaged</option></select></label>
       <label>List<select id="fStatus"><option value="owned">Collection</option><option value="wish">Wishlist</option></select></label>
@@ -321,13 +378,13 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
 const $=id=>document.getElementById(id);
 const URL0=String(window.SUPABASE_URL||'').trim().replace(/\/$/,''),KEY=String(window.SUPABASE_KEY||'').trim();
 const CAR='<svg viewBox="0 0 120 50" fill="#1b2440" stroke="#00e5ff" stroke-width="1.5"><path d="M8 34c0-6 4-9 10-10l18-3 14-10c4-3 8-4 13-4h18c6 0 10 2 14 6l8 9c6 1 9 4 9 9v5H8z"/><circle cx="30" cy="40" r="9" fill="#06070c" stroke="#00e5ff" stroke-width="3"/><circle cx="92" cy="40" r="9" fill="#06070c" stroke="#00e5ff" stroke-width="3"/></svg>';
-const FIELDS=['name','series','year','color','cond','status','qty','th','notes','photo','added','pos'];
+const FIELDS=['name','series','year','color','cond','status','qty','th','notes','photo','added','pos','sno','toy'];
 let sb=null,me=null,cars=[],shown=[],gal=[],tab='col',filter='all',editing=null,newPhoto=null,shrunk=null,busy=false,noPos=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const status=t=>{$('status').textContent=t};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const purl=p=>URL0+'/storage/v1/object/public/photos/'+String(p).split('/').map(encodeURIComponent).join('/');
-const sub=c=>[c.series,c.year,c.color].filter(Boolean).join(' · ')+((+c.qty>1)?' · ×'+c.qty:'');
+const sub=c=>[c.series&&(c.series+(c.sno?' '+c.sno:'')),c.year,c.color].filter(Boolean).join(' · ')+((+c.qty>1)?' · ×'+c.qty:'');
 const num=(v,d,lo,hi)=>{v=parseFloat(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
 const prog=(id,f)=>{const el=$(id);if(f==null){el.hidden=true;return}el.hidden=false;el.firstElementChild.style.width=Math.round(Math.min(1,f)*100)+'%'};
 
@@ -378,6 +435,8 @@ function render(){
   const unnamed=cars.filter(c=>c.photo&&!c.name).length;
   $('readAll').hidden=!unnamed||readingAll;$('readAll').textContent=`🔍 Read names for ${unnamed} unnamed car${unnamed===1?'':'s'}`;
   for(const t of $('tabs').children)t.setAttribute('aria-selected',t.dataset.t===tab);
+  $('colView').hidden=tab==='chk';$('chkView').hidden=tab!=='chk';
+  if(tab==='chk'){renderChecks();return}
   $('secT').firstChild.textContent={col:'Collection',gal:'Gallery',wish:'Wishlist'}[tab];
   const g=$('grid');g.classList.toggle('gal',tab==='gal');
   gal=shown.filter(c=>c.photo);
@@ -405,15 +464,22 @@ async function load(){
   if(error){status('Couldn’t load your cars: '+error.message);return}
   cars=data||[];status('');render();
 }
+const missingCols=new Set();
 async function saveCar(c){
   const row={id:c.id};for(const k of FIELDS)row[k]=c[k]??null;
   row.th=!!c.th;row.added=c.added||Date.now();row.status=c.status||'owned';
-  if(noPos)delete row.pos;
-  let {data,error}=await sb.from('cars').upsert(row).select().single();
-  if(error&&/pos/.test(error.message)&&!noPos){noPos=true;delete row.pos;({data,error}=await sb.from('cars').upsert(row).select().single());
-    if(!error)status('Saved — but photo framing wasn’t kept. Run update.sql in Supabase once to fix that.')}
+  let data,error;
+  for(let k=0;k<6;k++){
+    for(const m of missingCols)delete row[m];
+    ({data,error}=await sb.from('cars').upsert(row).select().single());
+    const m=error&&String(error.message).match(/'(\w+)' column|column "?(?:cars\.)?(\w+)"? does not exist/i);
+    const col=m&&(m[1]||m[2]);
+    if(col&&col in row&&!missingCols.has(col)){missingCols.add(col);continue}
+    break;
+  }
   if(error)throw new Error(error.message);
-  if(noPos&&c.pos)data.pos=c.pos;
+  for(const m of missingCols)if(c[m]!=null)data[m]=c[m];
+  if(missingCols.size)status('Saved — but some details (photo framing, series #, toy #) weren’t kept. Run update.sql in Supabase once to fix that.');
   const i=cars.findIndex(x=>x.id===data.id);if(i>=0)cars[i]=data;else cars.push(data);
   render();
 }
@@ -499,7 +565,7 @@ $('prev').addEventListener('load',()=>{const im=$('prev');if(im.naturalWidth){po
 })();
 
 /* ---------- reading text (PaddleOCR, runs on this device — no AI service) ---------- */
-const JUNK=/warning|choking|hazard|small parts|not for|children|under 3|\bages?\b|\byears\b|\bans\b|\bmade in\b|china|malaysia|thailand|indonesia|collect|www\.|\.com|©|®|™|barcode|recycl|toy ?#|new for|for ages|attention|achtung|advertencia|avertissement|piezas|pi[eè]ces|kleine/i;
+const JUNK=/\bvroo+m\b|\bzoo+m\b|^new!?$|^go!?$|^speed$|^fast$|warning|choking|hazard|small parts|not for|children|under 3|\bages?\b|\byears\b|\bans\b|\bmade in\b|china|malaysia|thailand|indonesia|collect|www\.|\.com|©|®|™|barcode|recycl|toy ?#|new for|for ages|attention|achtung|advertencia|avertissement|piezas|pi[eè]ces|kleine/i;
 const STRIP=/\b(die-?cast|[a-z]{1,4}\/m[eé]tal|real ?riders|mattel|hot ?wheels|premium|car ?culture)\b/gi;
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',MODELS='https://cdn.jsdelivr.net/npm/@gutenye/ocr-models@1.4.2/assets/';
 const PARTS=[['ocr.js',10.4e6],[ORT+'ort-wasm-simd-threaded.wasm',14.9e6],[MODELS+'ch_PP-OCRv4_det_infer.onnx',4.75e6],[MODELS+'ch_PP-OCRv4_rec_infer.onnx',10.8e6]];
@@ -534,10 +600,12 @@ async function ocr(blob,onP){
   const url=URL.createObjectURL(blob);
   let r;try{r=await w.detect(url)}finally{URL.revokeObjectURL(url)}
   const lines=Array.isArray(r)?r:(r.texts||r.lines||[]);
-  const seen=new Set(),cands=[],years=[],raw=[];let series='';
+  const seen=new Set(),cands=[],years=[],raw=[];let series='',maxY=1;
+  const geo=l=>{if(!Array.isArray(l.box))return {yc:0,h:0};const ys=l.box.map(p=>p[1]);const a=Math.min(...ys),b=Math.max(...ys);return {yc:(a+b)/2,h:b-a}};
+  for(const l of lines)maxY=Math.max(maxY,geo(l).yc);
   for(const l of lines){
     raw.push(l.text||'');
-    const t=clean(l.text||'');const conf=(l.mean??l.score??1)*100;
+    const t=clean(l.text||'');const conf=(l.mean??l.score??1)*100,{yc,h}=geo(l);
     const y=t.match(/\b(19[6-9]\d|20[0-4]\d)\b/);
     if(t.length<3||t.length>48||conf<55||JUNK.test(t))continue;
     const letters=(t.match(/[A-Za-z]/g)||[]).length;if(letters<3||letters/t.length<.45)continue;
@@ -546,13 +614,36 @@ async function ocr(blob,onP){
       const yy=t.match(/(19[6-9]\d|20[0-4]\d)(?!\d)/);if(yy)years.push(yy[1]);
       if(!series){let v=t.replace(/(19|20)\d\d(?!\d)/,'').trim();if(/^hw\S/i.test(v))v='HW '+v.slice(2);series=tc(v).replace(/^Hw\b/,'HW')}
       continue}
-    let h=0;if(Array.isArray(l.box)){const ys=l.box.map(p=>p[1]);h=Math.max(...ys)-Math.min(...ys)}
-    cands.push({t,y:y&&y[1],score:conf+h*.3});
+    cands.push({t,y:y&&y[1],yc:yc/maxY,score:conf+h*.3});
   }
   cands.sort((a,b)=>b.score-a.score);
   const top=cands.slice(0,6);
   const year=years[0]||(top.slice(1).find(c=>c.y&&c.t.length<12)||{}).y||'';
-  return {top:top.map(c=>tc(c.t)),series,year,raw};
+
+  /* Match against the wiki, using clues from the card to keep the search small:
+     a) if the card shows a series (and year), search only that series first — usually a handful of cars;
+     b) otherwise search the likely years;
+     names sometimes wrap onto two lines, so neighbouring lines are also tried joined together;
+     text lower on the card gets a small bonus, because that's where the name box usually is. */
+  let wiki=null;const alts=new Map();
+  try{
+    const ys=hintYears(+year||null);await ensureYears(ys);
+    const byPos=[...cands].sort((a,b)=>a.yc-b.yc),tries=[...cands];
+    for(let i=0;i<byPos.length-1;i++)if(byPos[i].t.length<28&&byPos[i+1].t.length<28)tries.push({t:byPos[i].t+' '+byPos[i+1].t,yc:byPos[i+1].yc});
+    for(const c of tries){
+      let m=series?IDX.search(c.t,{years:year?[+year]:ys,ser:series,k:3}):[];
+      if(!m.length||m[0].score<.6)m=IDX.search(c.t,{years:ys,k:3});
+      for(const x of m){
+        const s2=x.score+.04*(c.yc||0),key=x.it.y+'|'+x.it.base+'|'+x.it.ser;
+        if(!alts.has(key)||alts.get(key).score<s2)alts.set(key,{it:x.it,score:s2});
+        if(!wiki||s2>wiki.score)wiki={it:x.it,score:s2,line:c.t};
+      }
+    }
+  }catch(e){}
+  if(wiki&&wiki.score<.6)wiki=null;
+  const alt=[...alts.values()].sort((a,b)=>b.score-a.score).filter(a=>a.score>=.55).slice(0,4);
+  const names=top.map(c=>tc(c.t));
+  return {top:wiki?[wiki.it.base,...names.filter(n=>norm(n)!==norm(wiki.it.base))].slice(0,6):names,series,year,raw,wiki,alts:alt};
 }
 const loadMsg=f=>f<1?`Downloading the text reader (first time only)… ${Math.round(f*100)}%`:'Reading…';
 
@@ -569,9 +660,11 @@ async function readBox(){
     if(tok!==readTok)return;prog('readProg',null);
     if(r.series&&!$('fSeries').value.trim())$('fSeries').value=r.series;
     if(r.year&&!$('fYear').value.trim())$('fYear').value=r.year;
+    if(r.wiki){const cur=$('fName').value.trim();if(!cur||cur===autoName){fillFrom(r.wiki.it);autoName=r.wiki.it.base}}
+    if(r.alts.length)showWiki(r.alts);else{$('wiki').hidden=true;$('wiki').textContent=''}
     if(!r.top.length){txt.textContent=r.raw.length?'Found text, but nothing that looks like a name. Zoom in on the name and try again.':'No text found in the box. Zoom in on the name and try again.';return}
     const cur=$('fName').value.trim();if(!cur||cur===autoName){$('fName').value=r.top[0];autoName=r.top[0]}
-    txt.textContent='Done — check the name. Not right? Tap another suggestion or adjust the box and read again.';
+    txt.textContent=r.wiki?`Matched “${r.wiki.line}” on the card to a real car. Check it looks right.`:'Done, but it didn’t match a car in the wiki lists — check the name, or tap another suggestion.';
     box.hidden=false;box.textContent='Found:';
     for(const t of r.top){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('fName').value=t;autoName=t;$('fName').focus()};box.appendChild(b)}
   }catch(e){if(tok===readTok){prog('readProg',null);txt.className='bad';txt.textContent='Couldn’t read text: '+(e&&e.message||e)}}
@@ -591,7 +684,11 @@ async function readCars(list,label){
       const r=await ocr(img,f=>{if(f<1){prog('bulkProg',f);status(loadMsg(f))}else prog('bulkProg',(i+1)/list.length)});
       prog('bulkProg',(i+1)/list.length);
       const live=cars.find(x=>x.id===c.id)||c;const u={...live};delete u._blob;let ch=false;
-      if(r.top[0]&&!u.name){u.name=r.top[0];named++;ch=true}
+      if(r.top[0]&&!u.name){
+        const w=r.wiki;
+        if(w){u.name=w.it.base;if(!u.series&&w.it.ser)u.series=w.it.ser;if(!u.year)u.year=String(w.it.y);if(!u.sno&&w.it.sno)u.sno=w.it.sno;if(!u.toy)u.toy=[w.it.toy,w.it.col].filter(Boolean).join(' · ')}
+        else u.name=r.top[0];
+        named++;ch=true}
       if(r.series&&!u.series){u.series=r.series;ch=true}
       if(r.year&&!u.year){u.year=r.year;ch=true}
       if(ch)await saveCar(u);
@@ -608,12 +705,209 @@ $('readAll').onclick=async()=>{
   status(`Named ${named} of ${list.length} car${list.length===1?'':'s'}.`+(fail?` ${fail} couldn’t be read — ${lastErr}`:'')+(list.length-named-fail>0?' The rest had no readable name: open them, frame the name and tap Read name.':''));
 };
 
+/* ---------- Hot Wheels Wiki: year lists, checklists, look-up ---------- */
+const WIKI='https://hotwheels.fandom.com/api.php',CUR=new Date().getFullYear();
+const wikiMem={},wikiLoading={};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const norm=t=>String(t||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+const baseName=t=>String(t||'').replace(/\s*\((?:[^)]*colou?r[^)]*|super treasure hunt|treasure hunt|sth|th|new|first edition)\)\s*/gi,' ').replace(/\s+/g,' ').trim();
+function expandTable(t){const g=[];[...t.rows].forEach((r,i)=>{g[i]=g[i]||[];let c=0;for(const cell of r.cells){while(g[i][c])c++;const rs=Math.max(1,+cell.rowSpan||1),cs=Math.max(1,+cell.colSpan||1);for(let a=0;a<rs;a++){g[i+a]=g[i+a]||[];for(let b=0;b<cs;b++)g[i+a][c+b]=cell}c+=cs}});return g}
+function parseList(html,y){
+  const doc=new DOMParser().parseFromString(html,'text/html');const out=[];let head='';
+  for(const el of doc.querySelectorAll('h2,h3,h4,table')){
+    if(el.tagName!=='TABLE'){head=(el.querySelector('.mw-headline')||el).textContent.replace(/\[.*?\]/g,'').trim();continue}
+    const g=expandTable(el);const hi=g.findIndex(r=>r&&r.some(c=>/model|casting/i.test(c.textContent)));if(hi<0)continue;
+    const ix={};g[hi].forEach((c,i)=>{const t=c.textContent.trim();
+      if(/toy/i.test(t))ix.toy??=i;else if(/col/i.test(t))ix.col??=i;else if(/model|casting|name/i.test(t))ix.name??=i;
+      else if(/series\s*(#|no|num)/i.test(t))ix.sno??=i;else if(/series|segment|mini ?collection/i.test(t))ix.ser??=i;else if(/photo|image|pic/i.test(t))ix.ph??=i});
+    if(ix.name==null)continue;
+    for(const r of g.slice(hi+1)){
+      if(!r)continue;const v=i=>i==null||!r[i]?'':r[i].textContent.replace(/\s+/g,' ').trim();
+      const name=v(ix.name);if(!name||/^model|^casting/i.test(name)||r[ix.name]===g[hi][ix.name])continue;
+      const img=ix.ph!=null&&r[ix.ph]?r[ix.ph].querySelector('img'):null;
+      let ph=img?(img.getAttribute('data-src')||img.getAttribute('src')||''):'';if(!/^https:\/\//.test(ph))ph='';
+      const ser=(v(ix.ser)||head||'Other').replace(/\s+(19|20)\d\d$/,'').trim();
+      out.push({y,toy:v(ix.toy),col:v(ix.col),name,base:baseName(name),ser,sno:v(ix.sno).replace(/\s+/g,''),ph,sth:/super treasure/i.test(name)});
+    }
+  }
+  return out;
+}
+async function wikiYear(y,fetchIt=true){
+  if(wikiMem[y])return wikiMem[y];
+  const c=lsGet('hwl:'+y);
+  if(c&&c.v===1&&Date.now()-c.t<7*864e5){IDX.add(y,c.d);return wikiMem[y]=c.d}
+  if(!fetchIt)return c&&c.d||null;
+  if(wikiLoading[y])return wikiLoading[y];
+  return wikiLoading[y]=(async()=>{
+    let last;
+    for(const t of [`List of ${y} Hot Wheels (by Series)`,`List of ${y} Hot Wheels`,`${y} Hot Wheels`]){
+      try{
+        const r=await fetch(`${WIKI}?action=parse&page=${encodeURIComponent(t)}&prop=text&format=json&formatversion=2&redirects=1&origin=*`);
+        if(!r.ok)throw new Error('the wiki answered '+r.status);
+        const j=await r.json();if(j.error){last=new Error(j.error.info||'page not found');continue}
+        const html=typeof j.parse.text==='string'?j.parse.text:(j.parse.text||{})['*'];
+        const d=parseList(html||'',y);if(d.length<5){last=new Error('no car list on that page');continue}
+        wikiMem[y]=d;IDX.add(y,d);lsSet('hwl:'+y,{v:1,t:Date.now(),d});return d;
+      }catch(e){last=e}
+    }
+    if(c){IDX.add(y,c.d);return wikiMem[y]=c.d}
+    throw last||new Error('not found');
+  })().finally(()=>{delete wikiLoading[y]});
+}
+/* ---- Search index for car names ----
+   Built once per year list, then reused for every search (instead of comparing against every car each time).
+   1. Each name is cut into 3-letter chunks ("trigrams"): "bone shaker" -> ^bo bon one nes esh sha hak ake ker er$
+      Spaces are ignored, so OCR text with missing spaces ("BONESHAKER") still lines up.
+   2. Inverted index: for each chunk, the list of cars that contain it (like the index at the back of a book).
+   3. Searching = look up the query's chunks and count how many each car shares (candidate retrieval),
+      then score only those cars (re-ranking). Work grows with the query length, not the number of cars. */
+function tri(t){const x=norm(t).replace(/ /g,''),g=new Set();if(!x)return g;const p='^'+x+'$';for(let i=0;i<p.length-2;i++)g.add(p.slice(i,i+3));return g}
+function dice(a,b){const A=a instanceof Set?a:tri(a),B=b instanceof Set?b:tri(b);if(!A.size||!B.size)return 0;let o=0;for(const t of A)if(B.has(t))o++;return 2*o/(A.size+B.size)}
+const IDX={
+  items:[],post:new Map(),years:new Set(),
+  add(y,list){
+    if(this.years.has(y))return;this.years.add(y);
+    for(const it of list){
+      const i=this.items.length,g=tri(it.base);
+      this.items.push({it,n:g.size,ser:tri(it.ser)});
+      for(const t of g){let a=this.post.get(t);if(!a)this.post.set(t,a=[]);a.push(i)}
+    }
+  },
+  // years: only these years; ser: a series name read off the card (narrows the search to that series)
+  // partial: for typed searches, where what you type is usually a piece of the name
+  search(q,{years=null,ser=null,k=5,partial=false}={}){
+    const qg=tri(q);if(qg.size<4)return [];
+    const shared=new Map();                                   // car index -> chunks in common
+    for(const t of qg){const a=this.post.get(t);if(a)for(const i of a)shared.set(i,(shared.get(i)||0)+1)}
+    const ys=years&&new Set(years.map(Number)),sg=ser&&tri(ser),out=[],seen=new Set();
+    for(const [i,c] of shared){
+      const e=this.items[i];
+      if(ys&&!ys.has(e.it.y))continue;
+      if(sg&&dice(sg,e.ser)<.6)continue;
+      const d=2*c/(qg.size+e.n);                              // overall similarity (Dice coefficient)
+      const cover=c/e.n;                                      // how much of the car's name appears in the text
+      const typed=c/qg.size;                                  // how much of what you typed appears in the name
+      const score=Math.max(d,cover>=.8&&e.n>=7?cover*.92:0,partial&&qg.size>=6?typed*.85+d*.15:0);
+      if(score>=.45)out.push({it:e.it,score});
+    }
+    out.sort((a,b)=>b.score-a.score||b.it.y-a.it.y);
+    return out.filter(r=>{const key=r.it.y+'|'+norm(r.it.base)+'|'+r.it.ser;if(seen.has(key))return false;seen.add(key);return true}).slice(0,k);
+  }
+};
+const hintYears=y=>[...new Set([y,CUR,CUR-1,CUR-2].filter(v=>v>=1995&&v<=CUR+1))];
+async function ensureYears(ys){await Promise.all(ys.map(y=>wikiYear(y).catch(()=>null)))}
+function fillFrom(it){
+  $('fName').value=it.base;$('fSeries').value=it.ser||$('fSeries').value;$('fYear').value=String(it.y);
+  if(it.sno)$('fSno').value=it.sno;const tc2=[it.toy,it.col].filter(Boolean).join(' · ');if(tc2)$('fToy').value=tc2;if(it.sth)$('fTH').checked=true;
+}
+let lookTok=0;
+async function lookup(q){
+  const tok=++lookTok,box=$('wiki');q=(q||'').trim();
+  if(q.length<3){box.hidden=false;box.textContent='Type at least 3 letters of the name first.';return}
+  box.hidden=false;box.textContent='Looking it up on the Hot Wheels Wiki…';
+  const ys=hintYears(parseInt($('fYear').value)||null);
+  await ensureYears(ys);if(tok!==lookTok)return;
+  if(!ys.some(y=>IDX.years.has(y))){box.textContent='Couldn’t reach the Hot Wheels Wiki. Check your internet and try again.';return}
+  const m=IDX.search(q,{years:ys,partial:true});
+  if(!m.length){box.textContent='Not found in the wiki lists for '+ys.join(', ')+'. Check the year, or it may be a premium/special line.';return}
+  showWiki(m);
+}
+function showWiki(m){
+  const box=$('wiki');box.hidden=false;box.textContent='From the wiki:';
+  for(const {it} of m){const b=document.createElement('button');b.type='button';b.textContent=`${it.base} · ${it.ser}${it.sno?' '+it.sno:''} · ${it.y}`;b.onclick=()=>{fillFrom(it);autoName=it.base;box.hidden=true};box.appendChild(b)}
+}
+$('lookBtn').onclick=()=>lookup($('fName').value);
+
+/* checklists */
+let ckFilter='all',ckGroups=[],ckOpen=new Set(),ckYearLoaded=null;
+(()=>{const s=$('cYear');for(let y=CUR;y>=2000;y--){const o=document.createElement('option');o.value=y;o.textContent=y;s.appendChild(o)}
+  const saved=lsGet('hwYear');if(saved)s.value=saved})();
+function groupYear(d){
+  const m=new Map();
+  for(const it of d){if(!m.has(it.ser))m.set(it.ser,new Map());const sl=m.get(it.ser),k=it.sno||norm(it.base);
+    if(!sl.has(k))sl.set(k,{sno:it.sno,name:it.base,items:[]});sl.get(k).items.push(it)}
+  return [...m].map(([name,sl])=>({name,slots:[...sl.values()].sort((a,b)=>(parseInt(a.sno)||999)-(parseInt(b.sno)||999))}));
+}
+/* Your cars, prepared once per checklist screen: lookups by toy code and by cleaned name are instant;
+   the fuzzy fallback only looks at your cars from that same year. */
+function myIndex(){
+  const byCode=new Map(),byName=new Map(),byYear=new Map();
+  for(const c of cars){
+    const e={c,g:tri(c.name)},code=(String(c.toy||'').match(/[A-Z]{3}\d{2}/)||[])[0],n=norm(c.name),y=+c.year||0;
+    if(code)(byCode.get(code)||byCode.set(code,[]).get(code)).push(e);
+    if(n)(byName.get(n)||byName.set(n,[]).get(n)).push(e);
+    (byYear.get(y)||byYear.set(y,[]).get(y)).push(e);
+  }
+  return {byCode,byName,byYear};
+}
+function ownedFor(slot,y,M){
+  const hits=[];
+  for(const it of slot.items)if(it.toy&&M.byCode.has(it.toy))hits.push(...M.byCode.get(it.toy));
+  for(const e of M.byName.get(norm(slot.name))||[])if(!+e.c.year||+e.c.year===y)hits.push(e);
+  if(!hits.length){const g=tri(slot.name);for(const e of [...(M.byYear.get(y)||[]),...(M.byYear.get(0)||[])])if(e.c.name&&dice(g,e.g)>=.85)hits.push(e)}
+  let best=null;for(const {c} of hits)if(!best||(best.status==='wish'&&c.status!=='wish'))best=c;
+  return best;
+}
+async function renderChecks(){
+  const y=+$('cYear').value;lsSet('hwYear',y);
+  if(ckYearLoaded!==y){
+    $('cList').innerHTML='';$('cSum').innerHTML='';
+    $('cStatus').textContent=`Loading the ${y} list from the Hot Wheels Wiki…`;prog('cProg',.3);
+    let d;
+    try{d=await wikiYear(y)}
+    catch(e){if(+$('cYear').value!==y)return;prog('cProg',null);$('cStatus').textContent=`Couldn’t load the ${y} list: ${(e.message||e).replace(/\.$/,'')}. ${/exist|no car list/i.test(e.message||'')?'The wiki may not have this year yet — try another year.':'Check your internet and try again.'}`;return}
+    if(+$('cYear').value!==y)return;
+    ckGroups=groupYear(d);ckYearLoaded=y;prog('cProg',null);$('cStatus').textContent='';
+  }
+  const q=norm($('cQ').value),M=myIndex();let tot=0,have=0,done=0;
+  const parts=ckGroups.map((g,gi)=>{
+    const rows=g.slots.map((sl,si)=>({sl,si,car:ownedFor(sl,y,M)}));
+    const own=rows.filter(r=>r.car&&r.car.status!=='wish').length;tot+=rows.length;have+=own;if(own===rows.length&&rows.length)done++;
+    return {g,gi,rows,own};
+  });
+  $('cSum').innerHTML=`<div class="ck-sum"><b>${have}</b><span>of ${tot} cars from ${y} · ${tot-have} to go · ${done} of ${ckGroups.length} series complete</span><div class="bar"><i style="width:${tot?Math.round(have/tot*100):0}%"></i></div></div>`;
+  const html=parts.filter(p=>{
+    if(ckFilter==='started'&&!p.own)return false;
+    if(ckFilter==='missing'&&p.own===p.rows.length)return false;
+    if(q&&!norm(p.g.name).includes(q)&&!p.rows.some(r=>norm(r.sl.name).includes(q)))return false;
+    return true;
+  }).map(p=>{
+    const n=p.rows.length,open=ckOpen.has(p.g.name)||!!q;
+    const rows=p.rows.filter(r=>!(ckFilter==='missing'&&r.car&&r.car.status!=='wish')).filter(r=>!q||norm(p.g.name).includes(q)||norm(r.sl.name).includes(q)).map(r=>{
+      const it=r.sl.items[0],c=r.car,cols=r.sl.items.length;
+      const pic=it.ph?`<img class="th" loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(it.ph)}" onerror="this.style.visibility='hidden'">`:'<span class="th"></span>';
+      const act=c?(c.status==='wish'?`<button class="btn sm want" data-open="${esc(c.id)}">♡ Wanted</button><button class="btn sm have" data-add="owned" data-g="${p.gi}" data-s="${r.si}" data-id="${esc(c.id)}">+ Got it</button>`:`<button class="btn sm have" data-open="${esc(c.id)}">✓ Have</button>`)
+        :`<button class="btn sm have" data-add="owned" data-g="${p.gi}" data-s="${r.si}">+ Have</button><button class="btn sm want" data-add="wish" data-g="${p.gi}" data-s="${r.si}">♡ Want</button>`;
+      return `<div class="slot${c&&c.status!=='wish'?' have':''}">${pic}<div><div class="no">${esc(r.sl.sno||'')}</div><div class="nm">${esc(r.sl.name)}</div><div class="meta">${esc([it.col&&'#'+it.col,it.toy,cols>1?cols+' colours':''].filter(Boolean).join(' · '))}</div></div><div class="acts2">${act}</div></div>`;
+    }).join('');
+    return `<details class="ser${p.own===n&&n?' done':''}" data-name="${esc(p.g.name)}"${open?' open':''}><summary><h3>${esc(p.g.name)}</h3><span class="n">${p.own} / ${n}</span><div class="bar"><i style="width:${n?Math.round(p.own/n*100):0}%"></i></div></summary>${rows}</details>`;
+  }).join('');
+  $('cList').innerHTML=html||'<div class="empty"><div class="disp">Nothing here</div>Try another filter or search.</div>';
+}
+$('cYear').onchange=()=>{ckOpen.clear();renderChecks()};
+$('cQ').oninput=()=>renderChecks();
+$('cChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;ckFilter=b.dataset.f;for(const x of $('cChips').children)x.setAttribute('aria-pressed',x===b);renderChecks()};
+$('cList').addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS')return;if(d.open)ckOpen.add(d.dataset.name);else ckOpen.delete(d.dataset.name)},true);
+$('cList').onclick=async e=>{
+  const o=e.target.closest('[data-open]');if(o){const c=cars.find(x=>x.id===o.dataset.open);if(c)openForm(c);return}
+  const b=e.target.closest('[data-add]');if(!b||!ready())return;
+  const g=ckGroups[+b.dataset.g],sl=g&&g.slots[+b.dataset.s];if(!sl)return;const it=sl.items[0];
+  b.disabled=true;
+  try{
+    const ex=b.dataset.id&&cars.find(x=>x.id===b.dataset.id);
+    const c=ex?{...ex,status:'owned'}:{id:uid(),added:Date.now(),name:sl.name,series:g.name,year:String(ckYearLoaded),sno:sl.sno,toy:[it.toy,it.col].filter(Boolean).join(' · '),status:b.dataset.add,th:it.sth};
+    await saveCar(c);
+  }catch(err){$('cStatus').textContent='Couldn’t save: '+(err.message||err);b.disabled=false}
+};
+
 /* ---------- form ---------- */
 function openForm(c){
   editing=c||null;newPhoto=null;shrunk=null;readTok++;autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
   $('dlgT').textContent=c?'Edit car':'Add a car';
   $('fName').value=c?.name||'';$('fSeries').value=c?.series||'';$('fYear').value=c?.year||'';
   $('fColor').value=c?.color||'';$('fCond').value=c?.cond||'';$('fStatus').value=c?.status||(tab==='wish'?'wish':'owned');
+  $('fSno').value=c?.sno||'';$('fToy').value=c?.toy||'';$('wiki').hidden=true;$('wiki').textContent='';
   $('fQty').value=c?.qty||'';$('fTH').checked=!!c?.th;$('fNotes').value=c?.notes||'';
   pos=parsePos(c?.pos);setPrev(c?.photo?purl(c.photo):null);
   $('delBtn').hidden=!c;$('photo').value='';
@@ -643,7 +937,7 @@ $('grid').onclick=e=>{
   const t=e.target.closest('.tile');if(t)return openLb(+t.dataset.i);
   const b=e.target.closest('.car');if(!b)return;const c=cars.find(x=>x.id===b.dataset.id);if(c)openForm(c);
 };
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.t;render();scrollTo({top:Math.min(scrollY,$('grid').offsetTop-200),behavior:'smooth'})};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.t;render();const top=$(tab==='chk'?'chkView':'colView').offsetTop-140;if(scrollY>top)scrollTo({top,behavior:'smooth'})};
 $('q').oninput=render;$('sort').onchange=render;
 $('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.f;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);render()};
 document.addEventListener('keydown',e=>{
@@ -657,7 +951,7 @@ $('form').onsubmit=async e=>{
     const c=editing?{...editing}:{id:uid(),added:Date.now()};
     const old=c.photo;
     if(newPhoto)c.photo=await upload(shrunk||await shrink(newPhoto));
-    Object.assign(c,{name:$('fName').value.trim(),series:$('fSeries').value.trim(),year:$('fYear').value.trim(),color:$('fColor').value.trim(),cond:$('fCond').value,status:$('fStatus').value,qty:$('fQty').value.trim(),th:$('fTH').checked,notes:$('fNotes').value.trim(),pos:c.photo&&pos.a?fmtPos(pos):null});
+    Object.assign(c,{name:$('fName').value.trim(),series:$('fSeries').value.trim(),year:$('fYear').value.trim(),color:$('fColor').value.trim(),cond:$('fCond').value,status:$('fStatus').value,qty:$('fQty').value.trim(),sno:$('fSno').value.trim(),toy:$('fToy').value.trim(),th:$('fTH').checked,notes:$('fNotes').value.trim(),pos:c.photo&&pos.a?fmtPos(pos):null});
     await saveCar(c);
     if(newPhoto&&old)sb.storage.from('photos').remove([old]);
     close();
