@@ -307,12 +307,11 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
       <button type="button" class="btn sm" id="resetPos">Reset</button>
     </div>
     <div class="readbar" id="readbar" hidden>
-      <span id="readTxt">Fit the car's name inside the box, then tap Read name.</span>
-      <button type="button" class="btn sm go" id="readBtn">🔍 Read name</button>
+      <span id="readTxt">Frame the car’s name in the box — it reads it automatically.</span>
       <div class="prog" id="readProg" hidden style="flex-basis:100%"><i></i></div>
     </div>
     <div class="fl">
-      <label class="full">Name<span style="display:flex;gap:8px"><input id="fName" placeholder="e.g. '67 Camaro" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="lookBtn">📖 Look up</button></span></label>
+      <label class="full">Name<input id="fName" placeholder="Start typing — suggestions appear" autocomplete="off" enterkeyhint="search"></label>
       <div class="sugg" id="sugg" hidden></div>
       <div class="sugg" id="wiki" hidden></div>
       <div class="tip" id="tip" hidden>Name not right? Tap and hold the Name box → <b>Scan Text</b>, then point your camera at the name on the card.</div>
@@ -556,7 +555,7 @@ function applyPos(){
   im.className=st.cls;im.style.cssText=st.css;
   $('zoom').value=pos.z;const fine=((pos.r%90)+135)%90-45;$('tilt').value=fine;
 }
-$('prev').addEventListener('load',()=>{const im=$('prev');if(im.naturalWidth){pos.a=im.naturalWidth/im.naturalHeight;applyPos()}});
+$('prev').addEventListener('load',()=>{const im=$('prev');if(im.naturalWidth){pos.a=im.naturalWidth/im.naturalHeight;applyPos()}if(wantAuto){wantAuto=false;scheduleRead(150)}});
 (()=>{
   const f=$('frame');let drag=null;
   f.addEventListener('pointerdown',e=>{if($('prev').hidden||!pos.a)return;f.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};$('hint').hidden=true});
@@ -564,12 +563,12 @@ $('prev').addEventListener('load',()=>{const im=$('prev');if(im.naturalWidth){po
     if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
     pos.ox+=dx/f.clientWidth;pos.oy+=dy/f.clientHeight;applyPos();
   });
-  const end=()=>{drag=null};f.addEventListener('pointerup',end);f.addEventListener('pointercancel',end);
-  $('zoom').addEventListener('input',()=>{pos.z=num($('zoom').value,1,1,4);applyPos()});
-  $('tilt').addEventListener('input',()=>{const base=Math.round(pos.r/90)*90;pos.r=base+num($('tilt').value,0,-20,20);applyPos()});
-  $('rotR').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+90)%360;applyPos()};
-  $('rotL').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+270)%360;applyPos()};
-  $('resetPos').onclick=()=>{pos={...defPos(),a:pos.a};applyPos()};
+  const end=()=>{if(drag)scheduleRead();drag=null};f.addEventListener('pointerup',end);f.addEventListener('pointercancel',end);
+  $('zoom').addEventListener('input',()=>{pos.z=num($('zoom').value,1,1,4);applyPos();scheduleRead()});
+  $('tilt').addEventListener('input',()=>{const base=Math.round(pos.r/90)*90;pos.r=base+num($('tilt').value,0,-20,20);applyPos();scheduleRead()});
+  $('rotR').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+90)%360;applyPos();scheduleRead(700)};
+  $('rotL').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+270)%360;applyPos();scheduleRead(700)};
+  $('resetPos').onclick=()=>{pos={...defPos(),a:pos.a};applyPos();scheduleRead(700)};
 })();
 
 /* ---------- reading text (PaddleOCR, runs on this device — no AI service) ---------- */
@@ -660,9 +659,9 @@ let readTok=0,autoName='';
 async function readBox(){
   const tok=++readTok;const txt=$('readTxt'),box=$('sugg');
   if(!pos.a)return;
-  txt.className='';txt.textContent=ocrLib?'Reading the text in the box…':loadMsg(0);$('readBtn').disabled=true;box.hidden=true;box.textContent='';
+  txt.className='';txt.textContent=ocrLib?'Reading the card…':loadMsg(0);box.hidden=true;box.textContent='';
   try{
-    const src=shrunk||(editing?.photo?await photoBlob(editing.photo):null);if(!src)throw new Error('no photo');
+    const src=newPhoto?(shrunk||await shrinkP):(editing?.photo?await photoBlob(editing.photo):null);if(!src)throw new Error('no photo');if(tok!==readTok)return;
     const crop=await renderBox(src,pos);
     const r=await ocr(crop,f=>{if(tok===readTok){prog('readProg',f<1?f:null);txt.textContent=loadMsg(f)}});
     if(tok!==readTok)return;prog('readProg',null);
@@ -684,9 +683,16 @@ async function readBox(){
     box.hidden=false;box.textContent='Text on the card:';
     for(const t of r.top){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('fName').value=t;autoName=t;$('fName').focus()};box.appendChild(b)}
   }catch(e){if(tok===readTok){prog('readProg',null);txt.className='bad';txt.textContent='Couldn’t read text: '+(e&&e.message||e)}}
-  finally{if(tok===readTok)$('readBtn').disabled=false}
 }
-$('readBtn').onclick=readBox;
+/* Automatic reading: runs when a photo arrives, and again once you stop adjusting the box.
+   It only fills the name while you haven't typed your own (your typing always wins). */
+let autoTimer=null,wantAuto=false,shrinkP=null;
+function canAuto(){const n=$('fName').value.trim();return !$('prev').hidden&&!!pos.a&&(!n||n===autoName)}
+function scheduleRead(ms=1000){
+  clearTimeout(autoTimer);if(!canAuto())return;
+  readTok++;$('readTxt').className='';$('readTxt').textContent='Reading when you stop adjusting…';
+  autoTimer=setTimeout(readBox,ms);
+}
 
 /* many cars, whole photo (or the box you saved) */
 let readingAll=false;
@@ -906,8 +912,15 @@ async function lookup(q,{auto=false,yearHint=''}={}){
   if(auto&&best&&best.score>=.7&&!(look.local[0]&&look.local[0].score>=.6)){await pickCast(best.title);return best}
   return null;
 }
-$('lookBtn').onclick=()=>lookup($('fName').value);
-$('fName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup($('fName').value)}});
+let typeTimer=null;
+$('fName').addEventListener('input',()=>{
+  autoName='';clearTimeout(autoTimer);clearTimeout(typeTimer);   // you're typing: stop automatic reading
+  if(!$('readbar').hidden){readTok++;prog('readProg',null);$('readTxt').className='';$('readTxt').textContent='Using the name you typed. Clear it to let the photo fill it in again.'}
+  const v=$('fName').value.trim();
+  if(v.length<3){lookTok++;$('wiki').hidden=true;return}
+  typeTimer=setTimeout(()=>lookup(v),450);                       // wait for a pause in typing, then search
+});
+$('fName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(typeTimer);lookup($('fName').value)}});
 
 /* checklists */
 let ckFilter='all',ckGroups=[],ckOpen=new Set(),ckYearLoaded=null,ckPage=null,ckKey=null;
@@ -1014,7 +1027,7 @@ $('cList').onclick=async e=>{
 
 /* ---------- form ---------- */
 function openForm(c){
-  editing=c||null;newPhoto=null;shrunk=null;readTok++;lookTok++;autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
+  editing=c||null;newPhoto=null;shrunk=null;shrinkP=null;readTok++;lookTok++;clearTimeout(autoTimer);wantAuto=!!(c&&c.photo&&!c.name);autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
   $('dlgT').textContent=c?'Edit car':'Add a car';
   $('fName').value=c?.name||'';$('fSeries').value=c?.series||'';$('fYear').value=c?.year||'';
   $('fColor').value=c?.color||'';$('fCond').value=c?.cond||'';$('fStatus').value=c?.status||(tab==='wish'?'wish':'owned');
@@ -1030,14 +1043,16 @@ function setPrev(u){
   if(has){p.src=u;p.hidden=false}else{p.hidden=true;p.removeAttribute('src')}
   $('noPhoto').hidden=has;$('hint').hidden=!has;$('readbar').hidden=!has;
   for(const id of ['zoom','tilt','rotL','rotR','resetPos'])$(id).disabled=!has;
-  $('readTxt').className='';$('readTxt').textContent='Fit the car’s name inside the box, then tap Read name.';prog('readProg',null);
+  $('readTxt').className='';$('readTxt').textContent='Frame the car’s name in the box — it reads it automatically.';prog('readProg',null);
   applyPos();
 }
 async function usePhoto(f){
-  newPhoto=f;shrunk=null;pos=defPos();setPrev(URL.createObjectURL(f));
-  try{shrunk=await shrink(f)}catch(e){$('err').textContent=e.message}
+  newPhoto=f;shrunk=null;pos=defPos();wantAuto=true;
+  shrinkP=shrink(f);shrinkP.catch(()=>{});
+  setPrev(URL.createObjectURL(f));
+  try{shrunk=await shrinkP}catch(e){$('err').textContent=e.message}
 }
-const close=()=>{$('dlg').classList.remove('open');editing=null;readTok++};
+const close=()=>{$('dlg').classList.remove('open');editing=null;readTok++;lookTok++;clearTimeout(autoTimer);clearTimeout(typeTimer)};
 const ready=()=>{if(!me){showLogin();return false}return true};
 
 $('addFile').onchange=async()=>{const f=$('addFile').files[0];$('addFile').value='';if(!f||!ready())return;openForm();await usePhoto(f)};
