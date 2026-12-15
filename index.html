@@ -212,6 +212,8 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
 .slot .btn.sm{min-height:36px;padding:0 10px;font-size:13px}
 .btn.have{border-color:var(--cy);color:var(--cy)}
 .btn.want{border-color:var(--rd);color:var(--rd)}
+.sugg .lbl{flex-basis:100%;margin-top:4px}
+.sugg button.on{border-color:var(--cy);color:var(--cy)}
 .attrib{font-size:13px;color:var(--mute);padding:10px 0 50px}
 .attrib a{color:var(--cy)}
 @media(max-width:460px){.slot{grid-template-columns:48px minmax(0,1fr)}.slot .th{width:48px}.slot .acts2{grid-column:2}}
@@ -219,9 +221,15 @@ img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-f
 <section id="chkView" hidden>
   <div class="ck-top">
     <h2>Checklists</h2>
-    <select class="sel" id="cYear" aria-label="Year"></select>
-    <input class="search" id="cQ" type="search" placeholder="Search series or car…" aria-label="Search checklist">
+    <select class="sel" id="cYear" aria-label="Mainline year"></select>
+    <input class="search" id="cQ" type="search" placeholder="Filter this list…" aria-label="Filter checklist">
   </div>
+  <form class="row2" id="cFindF" style="padding-bottom:6px">
+    <input class="search" id="cFind" type="search" placeholder="Other series: Fast & Furious, Car Culture…" aria-label="Find another series" style="flex:1 1 220px">
+    <button class="btn sm" id="cFindBtn">Find series</button>
+  </form>
+  <div class="sugg" id="cFound" hidden style="margin:0 0 10px"></div>
+  <div class="sugg" id="cSrc" hidden style="margin:0 0 6px"></div>
   <div class="row2" style="padding-bottom:4px">
     <div id="cChips" style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="chip" data-f="all" aria-pressed="true">All series</button>
@@ -661,11 +669,19 @@ async function readBox(){
     if(r.series&&!$('fSeries').value.trim())$('fSeries').value=r.series;
     if(r.year&&!$('fYear').value.trim())$('fYear').value=r.year;
     if(r.wiki){const cur=$('fName').value.trim();if(!cur||cur===autoName){fillFrom(r.wiki.it);autoName=r.wiki.it.base}}
-    if(r.alts.length)showWiki(r.alts);else{$('wiki').hidden=true;$('wiki').textContent=''}
+    if(r.alts.length){look={local:r.alts};drawLook()}else{$('wiki').hidden=true;$('wiki').textContent=''}
     if(!r.top.length){txt.textContent=r.raw.length?'Found text, but nothing that looks like a name. Zoom in on the name and try again.':'No text found in the box. Zoom in on the name and try again.';return}
     const cur=$('fName').value.trim();if(!cur||cur===autoName){$('fName').value=r.top[0];autoName=r.top[0]}
-    txt.textContent=r.wiki?`Matched “${r.wiki.line}” on the card to a real car. Check it looks right.`:'Done, but it didn’t match a car in the wiki lists — check the name, or tap another suggestion.';
-    box.hidden=false;box.textContent='Found:';
+    if(r.wiki)txt.textContent=`Matched “${r.wiki.line}” on the card to a real car. Check it looks right.`;
+    else{
+      txt.textContent='Not in the recent year lists — searching every year on the wiki…';
+      let hit=null;for(const t of r.top.slice(0,3)){hit=await lookup(t,{auto:true,yearHint:r.year});if(hit||tok!==readTok)break}
+      if(tok!==readTok)return;
+      if(hit){const cur=$('fName').value.trim();if(!cur||cur===autoName){$('fName').value=hit.title.replace(/\s*\([^)]*\)\s*$/,'');autoName=$('fName').value}
+        txt.textContent=`Found “${hit.title}” on the wiki. Pick your exact release below, or keep just the name.`}
+      else txt.textContent='Couldn’t match it to a car on the wiki — check the name, or tap another suggestion.';
+    }
+    box.hidden=false;box.textContent='Text on the card:';
     for(const t of r.top){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('fName').value=t;autoName=t;$('fName').focus()};box.appendChild(b)}
   }catch(e){if(tok===readTok){prog('readProg',null);txt.className='bad';txt.textContent='Couldn’t read text: '+(e&&e.message||e)}}
   finally{if(tok===readTok)$('readBtn').disabled=false}
@@ -687,7 +703,7 @@ async function readCars(list,label){
       if(r.top[0]&&!u.name){
         const w=r.wiki;
         if(w){u.name=w.it.base;if(!u.series&&w.it.ser)u.series=w.it.ser;if(!u.year)u.year=String(w.it.y);if(!u.sno&&w.it.sno)u.sno=w.it.sno;if(!u.toy)u.toy=[w.it.toy,w.it.col].filter(Boolean).join(' · ')}
-        else u.name=r.top[0];
+        else{let h=null;try{h=(await castSearch(r.top[0]))[0]}catch(e){}u.name=h&&h.score>=.7?h.title.replace(/\s*\([^)]*\)\s*$/,''):r.top[0]}
         named++;ch=true}
       if(r.series&&!u.series){u.series=r.series;ch=true}
       if(r.year&&!u.year){u.year=r.year;ch=true}
@@ -795,33 +811,107 @@ const IDX={
     return out.filter(r=>{const key=r.it.y+'|'+norm(r.it.base)+'|'+r.it.ser;if(seen.has(key))return false;seen.add(key);return true}).slice(0,k);
   }
 };
+/* ---- Tier 2: the wiki's own search engine, for every year and every series ----
+   Our local index only holds the year lists we've downloaded. For anything else we ask the wiki's search,
+   which already indexes every page (one small request), then read that car's page for its release history. */
+async function wikiApi(params){
+  const r=await fetch(WIKI+'?'+new URLSearchParams({...params,format:'json',formatversion:'2',redirects:'1',origin:'*'}));
+  if(!r.ok)throw new Error('the wiki answered '+r.status);
+  const j=await r.json();if(j.error)throw new Error(j.error.info||'wiki error');return j;
+}
+const NOT_CAR=/^list of|^\d{4} hot wheels|\(by series\)|^category:|^file:|^template:|^hot wheels$/i;
+async function wikiSearch(q,n=8){
+  const j=await wikiApi({action:'query',list:'search',srsearch:q,srnamespace:'0',srlimit:String(n)});
+  return (j.query&&j.query.search||[]).map(x=>x.title);
+}
+// "1995 Mitsubishi Eclipse" on a card is "'95 Mitsubishi Eclipse" on the wiki, so try a few spellings
+const variants=t=>{t=String(t||'').trim();return [...new Set([t,t.replace(/^(19|20)(\d\d)\b/,"'$2"),t.replace(/^(19|20)\d\d\s+|^'\d\d\s+/,'')])].filter(v=>v.length>=3)};
+async function castSearch(q){
+  const found=new Map();
+  for(const v of variants(q)){
+    let ts=[];try{ts=await wikiSearch(v)}catch(e){if(!found.size)throw e}
+    for(const t of ts)if(!NOT_CAR.test(t)){const sc=Math.max(...variants(q).map(x=>dice(x,t)));if(!found.has(t)||found.get(t)<sc)found.set(t,sc)}
+    if([...found.values()].some(x=>x>=.75))break;
+  }
+  return [...found].map(([title,score])=>({title,score})).sort((a,b)=>b.score-a.score).slice(0,6);
+}
+function parseVersions(html,title){
+  const doc=new DOMParser().parseFromString(html,'text/html'),out=[];
+  for(const t of doc.querySelectorAll('table')){
+    const g=expandTable(t);const hi=g.findIndex(r=>r&&r.some(c=>/^\s*year\s*$/i.test(c.textContent))&&r.some(c=>/series/i.test(c.textContent)));if(hi<0)continue;
+    const ix={};g[hi].forEach((c,i)=>{const h=c.textContent.trim();
+      if(/^year$/i.test(h))ix.y??=i;else if(/^series/i.test(h))ix.ser??=i;else if(/^colou?r$/i.test(h))ix.color??=i;
+      else if(/toy/i.test(h))ix.toy??=i;else if(/col/i.test(h)&&!/colou?r/i.test(h))ix.col??=i;else if(/photo/i.test(h))ix.ph??=i});
+    for(const r of g.slice(hi+1)){
+      if(!r)continue;const v=i=>i==null||!r[i]?'':r[i].textContent.replace(/\s+/g,' ').trim();
+      const y=parseInt(v(ix.y));if(!y)continue;
+      let ser=v(ix.ser);const sm=ser.match(/(\d+\s*\/\s*\d+)\s*$/);const sno=sm?sm[1].replace(/\s/g,''):'';if(sm)ser=ser.slice(0,sm.index).trim();
+      const img=ix.ph!=null&&r[ix.ph]?r[ix.ph].querySelector('img'):null;let ph=img?(img.getAttribute('data-src')||img.getAttribute('src')||''):'';if(!/^https:\/\//.test(ph))ph='';
+      out.push({y,base:title.replace(/\s*\((?!.*\d{4})[^)]*\)\s*$/,''),ser,sno,color:v(ix.color),toy:v(ix.toy),col:v(ix.col),ph});
+    }
+  }
+  return out.sort((a,b)=>b.y-a.y);
+}
+async function castVersions(title){
+  const c=lsGet('hwc:'+title);if(c&&c.v===1&&Date.now()-c.t<30*864e5)return c.d;
+  const j=await wikiApi({action:'parse',page:title,prop:'text'});
+  const html=typeof j.parse.text==='string'?j.parse.text:(j.parse.text||{})['*'];
+  const d=parseVersions(html||'',j.parse.title||title);lsSet('hwc:'+title,{v:1,t:Date.now(),d});return d;
+}
 const hintYears=y=>[...new Set([y,CUR,CUR-1,CUR-2].filter(v=>v>=1995&&v<=CUR+1))];
 async function ensureYears(ys){await Promise.all(ys.map(y=>wikiYear(y).catch(()=>null)))}
 function fillFrom(it){
   $('fName').value=it.base;$('fSeries').value=it.ser||$('fSeries').value;$('fYear').value=String(it.y);
-  if(it.sno)$('fSno').value=it.sno;const tc2=[it.toy,it.col].filter(Boolean).join(' · ');if(tc2)$('fToy').value=tc2;if(it.sth)$('fTH').checked=true;
+  if(it.sno)$('fSno').value=it.sno;const tc2=[it.toy,it.col].filter(x=>x&&!/^[-–—?]+$/.test(x)).join(' · ');if(tc2)$('fToy').value=tc2;if(it.sth)$('fTH').checked=true;
 }
 let lookTok=0;
-async function lookup(q){
-  const tok=++lookTok,box=$('wiki');q=(q||'').trim();
-  if(q.length<3){box.hidden=false;box.textContent='Type at least 3 letters of the name first.';return}
-  box.hidden=false;box.textContent='Looking it up on the Hot Wheels Wiki…';
-  const ys=hintYears(parseInt($('fYear').value)||null);
-  await ensureYears(ys);if(tok!==lookTok)return;
-  if(!ys.some(y=>IDX.years.has(y))){box.textContent='Couldn’t reach the Hot Wheels Wiki. Check your internet and try again.';return}
-  const m=IDX.search(q,{years:ys,partial:true});
-  if(!m.length){box.textContent='Not found in the wiki lists for '+ys.join(', ')+'. Check the year, or it may be a premium/special line.';return}
-  showWiki(m);
+let look={};
+function chip(box,label,fn,on){const b=document.createElement('button');b.type='button';b.textContent=label;if(on)b.className='on';b.onclick=fn;box.appendChild(b)}
+function lbl(box,t){const s=document.createElement('span');s.className='lbl';s.textContent=t;box.appendChild(s)}
+function drawLook(){
+  const box=$('wiki');box.textContent='';box.hidden=false;
+  if(look.msg)lbl(box,look.msg);
+  if(look.local&&look.local.length){lbl(box,'From the year lists:');for(const {it} of look.local)chip(box,`${it.base} · ${it.ser}${it.sno?' '+it.sno:''} · ${it.y}`,()=>{fillFrom(it);autoName=it.base;box.hidden=true})}
+  if(look.casts&&look.casts.length){lbl(box,'All years (tap to see its releases):');for(const c of look.casts)chip(box,'📖 '+c.title,()=>pickCast(c.title),look.cast===c.title)}
+  if(look.cast&&look.vers){
+    if(!look.vers.length){lbl(box,'No release table on that page.');chip(box,`Use “${look.cast}” as the name`,()=>{$('fName').value=look.cast;autoName=look.cast;box.hidden=true})}
+    else{
+      const y=parseInt($('fYear').value)||+look.yearHint||0;
+      const vs=[...look.vers].sort((a,b)=>(b.y===y)-(a.y===y)||b.y-a.y).slice(0,40);
+      lbl(box,`Which one is yours? (${look.vers.length} releases${y?', '+y+' first':''})`);
+      for(const it of vs)chip(box,[it.y,it.ser+(it.sno?' '+it.sno:''),it.color,it.toy].filter(Boolean).join(' · '),()=>{fillFrom(it);if(it.color&&!$('fColor').value.trim())$('fColor').value=it.color;autoName=it.base;box.hidden=true});
+      chip(box,'Just the name',()=>{$('fName').value=look.vers[0].base;autoName=$('fName').value;box.hidden=true});
+    }
+  }
 }
-function showWiki(m){
-  const box=$('wiki');box.hidden=false;box.textContent='From the wiki:';
-  for(const {it} of m){const b=document.createElement('button');b.type='button';b.textContent=`${it.base} · ${it.ser}${it.sno?' '+it.sno:''} · ${it.y}`;b.onclick=()=>{fillFrom(it);autoName=it.base;box.hidden=true};box.appendChild(b)}
+async function pickCast(title){
+  const tok=lookTok;look.cast=title;look.vers=null;look.msg='Loading its releases…';drawLook();
+  try{const v=await castVersions(title);if(tok!==lookTok)return;look.vers=v;look.msg=''}catch(e){if(tok!==lookTok)return;look.msg='Couldn’t load that page: '+(e.message||e)}
+  drawLook();
+}
+async function lookup(q,{auto=false,yearHint=''}={}){
+  const tok=++lookTok;q=(q||'').trim();look={yearHint};
+  if(q.length<3){look.msg='Type at least 3 letters of the name first.';drawLook();return null}
+  look.msg='Searching…';drawLook();
+  // tier 1: local index (instant once loaded)
+  const ys=hintYears(parseInt($('fYear').value)||+yearHint||null);
+  await ensureYears(ys);if(tok!==lookTok)return null;
+  look.local=IDX.search(q,{years:ys,partial:true});drawLook();
+  // tier 2: the wiki's search, every year and series
+  try{look.casts=await castSearch(q)}catch(e){look.casts=[];if(!look.local.length)look.msg='Couldn’t reach the Hot Wheels Wiki: '+(e.message||e)}
+  if(tok!==lookTok)return null;
+  if(look.msg==='Searching…')look.msg=(!look.local.length&&!look.casts.length)?'Nothing found. Try fewer words, or check the spelling.':'';
+  drawLook();
+  const best=look.casts[0];
+  if(auto&&best&&best.score>=.7&&!(look.local[0]&&look.local[0].score>=.6)){await pickCast(best.title);return best}
+  return null;
 }
 $('lookBtn').onclick=()=>lookup($('fName').value);
+$('fName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup($('fName').value)}});
 
 /* checklists */
-let ckFilter='all',ckGroups=[],ckOpen=new Set(),ckYearLoaded=null;
-(()=>{const s=$('cYear');for(let y=CUR;y>=2000;y--){const o=document.createElement('option');o.value=y;o.textContent=y;s.appendChild(o)}
+let ckFilter='all',ckGroups=[],ckOpen=new Set(),ckYearLoaded=null,ckPage=null,ckKey=null;
+(()=>{const s=$('cYear');for(let y=CUR;y>=1968;y--){const o=document.createElement('option');o.value=y;o.textContent=y;s.appendChild(o)}
   const saved=lsGet('hwYear');if(saved)s.value=saved})();
 function groupYear(d){
   const m=new Map();
@@ -844,21 +934,32 @@ function myIndex(){
 function ownedFor(slot,y,M){
   const hits=[];
   for(const it of slot.items)if(it.toy&&M.byCode.has(it.toy))hits.push(...M.byCode.get(it.toy));
-  for(const e of M.byName.get(norm(slot.name))||[])if(!+e.c.year||+e.c.year===y)hits.push(e);
-  if(!hits.length){const g=tri(slot.name);for(const e of [...(M.byYear.get(y)||[]),...(M.byYear.get(0)||[])])if(e.c.name&&dice(g,e.g)>=.85)hits.push(e)}
+  for(const e of M.byName.get(norm(slot.name))||[])if(!y||!+e.c.year||+e.c.year===y)hits.push(e);
+  if(!hits.length){const g=tri(slot.name);for(const e of y?[...(M.byYear.get(y)||[]),...(M.byYear.get(0)||[])]:[].concat(...M.byYear.values()))if(e.c.name&&dice(g,e.g)>=.85)hits.push(e)}
   let best=null;for(const {c} of hits)if(!best||(best.status==='wish'&&c.status!=='wish'))best=c;
   return best;
 }
+const titleYear=t=>+((String(t).match(/\b(19[6-9]\d|20[0-4]\d)\b/)||[])[1]||0);
+async function pageList(title){
+  const c=lsGet('hwp:'+title);if(c&&c.v===1&&Date.now()-c.t<7*864e5)return c.d;
+  const j=await wikiApi({action:'parse',page:title,prop:'text'});
+  const html=typeof j.parse.text==='string'?j.parse.text:(j.parse.text||{})['*'];
+  const d=parseList(html||'',titleYear(title)).map(it=>it.ser==='Other'?{...it,ser:title}:it);if(d.length<2)throw new Error('no car list on that page');
+  lsSet('hwp:'+title,{v:1,t:Date.now(),d});return d;
+}
 async function renderChecks(){
-  const y=+$('cYear').value;lsSet('hwYear',y);
-  if(ckYearLoaded!==y){
+  const y=ckPage?titleYear(ckPage):+$('cYear').value,key=ckPage?'p:'+ckPage:'y:'+y,label=ckPage||String(y);
+  if(!ckPage)lsSet('hwYear',y);
+  $('cSrc').hidden=!ckPage;$('cSrc').textContent='';
+  if(ckPage){lbl($('cSrc'),'Showing:');chip($('cSrc'),ckPage+'  ✕',()=>{ckPage=null;ckOpen.clear();renderChecks()},true)}
+  if(ckKey!==key){
     $('cList').innerHTML='';$('cSum').innerHTML='';
-    $('cStatus').textContent=`Loading the ${y} list from the Hot Wheels Wiki…`;prog('cProg',.3);
+    $('cStatus').textContent=`Loading ${ckPage?'“'+ckPage+'”':'the '+y+' list'} from the Hot Wheels Wiki…`;prog('cProg',.3);
     let d;
-    try{d=await wikiYear(y)}
-    catch(e){if(+$('cYear').value!==y)return;prog('cProg',null);$('cStatus').textContent=`Couldn’t load the ${y} list: ${(e.message||e).replace(/\.$/,'')}. ${/exist|no car list/i.test(e.message||'')?'The wiki may not have this year yet — try another year.':'Check your internet and try again.'}`;return}
-    if(+$('cYear').value!==y)return;
-    ckGroups=groupYear(d);ckYearLoaded=y;prog('cProg',null);$('cStatus').textContent='';
+    try{d=ckPage?await pageList(ckPage):await wikiYear(y)}
+    catch(e){if(key!==(ckPage?'p:'+ckPage:'y:'+(+$('cYear').value)))return;prog('cProg',null);$('cStatus').textContent=`Couldn’t load ${label}: ${(e.message||e).replace(/\.$/,'')}. ${/exist|no car list/i.test(e.message||'')?'The wiki may not have that list — try another year or series.':'Check your internet and try again.'}`;return}
+    if(key!==(ckPage?'p:'+ckPage:'y:'+(+$('cYear').value)))return;
+    ckGroups=groupYear(d);ckKey=key;ckYearLoaded=y;prog('cProg',null);$('cStatus').textContent='';
   }
   const q=norm($('cQ').value),M=myIndex();let tot=0,have=0,done=0;
   const parts=ckGroups.map((g,gi)=>{
@@ -866,7 +967,7 @@ async function renderChecks(){
     const own=rows.filter(r=>r.car&&r.car.status!=='wish').length;tot+=rows.length;have+=own;if(own===rows.length&&rows.length)done++;
     return {g,gi,rows,own};
   });
-  $('cSum').innerHTML=`<div class="ck-sum"><b>${have}</b><span>of ${tot} cars from ${y} · ${tot-have} to go · ${done} of ${ckGroups.length} series complete</span><div class="bar"><i style="width:${tot?Math.round(have/tot*100):0}%"></i></div></div>`;
+  $('cSum').innerHTML=`<div class="ck-sum"><b>${have}</b><span>of ${tot} cars ${ckPage?'in this list':'from '+y} · ${tot-have} to go · ${done} of ${ckGroups.length} series complete</span><div class="bar"><i style="width:${tot?Math.round(have/tot*100):0}%"></i></div></div>`;
   const html=parts.filter(p=>{
     if(ckFilter==='started'&&!p.own)return false;
     if(ckFilter==='missing'&&p.own===p.rows.length)return false;
@@ -885,7 +986,17 @@ async function renderChecks(){
   }).join('');
   $('cList').innerHTML=html||'<div class="empty"><div class="disp">Nothing here</div>Try another filter or search.</div>';
 }
-$('cYear').onchange=()=>{ckOpen.clear();renderChecks()};
+$('cYear').onchange=()=>{ckPage=null;ckOpen.clear();renderChecks()};
+$('cFindF').onsubmit=async e=>{
+  e.preventDefault();const q=$('cFind').value.trim(),box=$('cFound');if(q.length<3)return;
+  box.hidden=false;box.textContent='Searching the wiki…';
+  try{
+    const ts=await wikiSearch(q,10);box.textContent='';
+    if(!ts.length){box.textContent='No pages found — try different words.';return}
+    lbl(box,'Pick a list:');
+    for(const t of ts)chip(box,t,()=>{ckPage=t;ckOpen.clear();box.hidden=true;renderChecks()});
+  }catch(err){box.textContent='Couldn’t reach the wiki: '+(err.message||err)}
+};
 $('cQ').oninput=()=>renderChecks();
 $('cChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;ckFilter=b.dataset.f;for(const x of $('cChips').children)x.setAttribute('aria-pressed',x===b);renderChecks()};
 $('cList').addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS')return;if(d.open)ckOpen.add(d.dataset.name);else ckOpen.delete(d.dataset.name)},true);
@@ -896,14 +1007,14 @@ $('cList').onclick=async e=>{
   b.disabled=true;
   try{
     const ex=b.dataset.id&&cars.find(x=>x.id===b.dataset.id);
-    const c=ex?{...ex,status:'owned'}:{id:uid(),added:Date.now(),name:sl.name,series:g.name,year:String(ckYearLoaded),sno:sl.sno,toy:[it.toy,it.col].filter(Boolean).join(' · '),status:b.dataset.add,th:it.sth};
+    const c=ex?{...ex,status:'owned'}:{id:uid(),added:Date.now(),name:sl.name,series:g.name,year:String(it.y||ckYearLoaded||''),sno:sl.sno,toy:[it.toy,it.col].filter(Boolean).join(' · '),status:b.dataset.add,th:it.sth};
     await saveCar(c);
   }catch(err){$('cStatus').textContent='Couldn’t save: '+(err.message||err);b.disabled=false}
 };
 
 /* ---------- form ---------- */
 function openForm(c){
-  editing=c||null;newPhoto=null;shrunk=null;readTok++;autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
+  editing=c||null;newPhoto=null;shrunk=null;readTok++;lookTok++;autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
   $('dlgT').textContent=c?'Edit car':'Add a car';
   $('fName').value=c?.name||'';$('fSeries').value=c?.series||'';$('fYear').value=c?.year||'';
   $('fColor').value=c?.color||'';$('fCond').value=c?.cond||'';$('fStatus').value=c?.status||(tab==='wish'?'wish':'owned');
