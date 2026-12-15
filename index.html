@@ -151,10 +151,12 @@ button,label[for]{cursor:pointer}
       <button class="chip" data-f="todo" aria-pressed="false">Needs details</button>
     </div>
     <span class="sp"></span>
+    <button class="link" id="readAll" hidden>🔍 Read names for unnamed cars</button>
     <label class="link" for="bulk">Import several photos</label>
     <input type="file" id="bulk" accept="image/*" multiple hidden>
   </div>
   <div class="status" id="status" role="status">Opening your garage…</div>
+  <div class="prog" id="bulkProg" hidden style="margin-bottom:14px"><i></i></div>
 
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px;padding-bottom:56px}
@@ -163,6 +165,7 @@ button,label[for]{cursor:pointer}
 .car:hover{transform:translateY(-3px);filter:drop-shadow(0 0 14px rgb(0 229 255/.45));background:linear-gradient(150deg,var(--cy),var(--card) 45%,var(--card) 70%,var(--rd))}
 .ph{aspect-ratio:4/3;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 120%,rgb(0 229 255/.25),transparent 60%),linear-gradient(#0c1222,#070a12);clip-path:polygon(0 0,calc(100% - 15px) 0,100% 15px,100% 100%,0 100%)}
 .ph img,.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-fit:fill}
 .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 60%,rgb(6 7 12/.55));pointer-events:none}
 .ph svg{width:62%;filter:drop-shadow(0 0 10px rgb(0 229 255/.6))}
 .tag{position:absolute;z-index:1;top:8px;left:8px;background:var(--ye);color:#111;font:700 11px Orbitron,sans-serif;letter-spacing:.04em;padding:3px 8px;box-shadow:0 0 12px rgb(255 214 10/.6)}
@@ -171,7 +174,7 @@ button,label[for]{cursor:pointer}
 .info p{margin:3px 0 0;font-size:13px;color:var(--mute)}
 .grid.gal{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
 @media(max-width:460px){.grid.gal{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}}
-.tile{aspect-ratio:1;border:0;padding:0;background:#0c1222;position:relative;overflow:hidden}
+.tile{aspect-ratio:4/3;border:0;padding:0;background:#0c1222;position:relative;overflow:hidden}
 .tile:hover{filter:brightness(1.15)}
 .tile .tag{top:5px;left:5px}
 .empty{grid-column:1/-1;text-align:center;padding:56px 16px;color:var(--mute);border:1px dashed var(--edge)}
@@ -196,11 +199,18 @@ button,label[for]{cursor:pointer}
 .frame{aspect-ratio:4/3;position:relative;overflow:hidden;background:#070a12;border:1px solid var(--cy);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .frame:active{cursor:grabbing}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.frame img.xf{inset:auto;right:auto;bottom:auto;max-width:none;max-height:none;object-fit:fill}
+.frame .grid3{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(33.3% - .5px),rgb(255 255 255/.18) 33.3%,transparent calc(33.3% + .5px),transparent calc(66.6% - .5px),rgb(255 255 255/.18) 66.6%,transparent calc(66.6% + .5px)),linear-gradient(transparent calc(33.3% - .5px),rgb(255 255 255/.18) 33.3%,transparent calc(33.3% + .5px),transparent calc(66.6% - .5px),rgb(255 255 255/.18) 66.6%,transparent calc(66.6% + .5px))}
 .frame .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgb(6 7 12/.75);font-size:13px;padding:4px 10px;white-space:nowrap;pointer-events:none}
 .frame .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--cy);font-weight:700;text-align:center;padding:10px}
 .ptools{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .ptools input[type=range]{flex:1 1 140px;accent-color:var(--cy);min-height:36px}
-.ptools span{font-size:13px;color:var(--mute)}
+.ptools span{font-size:13px;color:var(--mute);min-width:62px}
+.ptools .btn.sm{min-width:44px}
+.readbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--edge);background:var(--card)}
+.readbar span{flex:1 1 180px;font-size:13px;color:var(--mute)}
+.readbar span.bad{color:var(--rd)}
+.prog{height:4px;background:var(--line);margin-top:6px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--cy);box-shadow:0 0 8px var(--cy);transition:width .2s}
 .fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .fl label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500;color:var(--mute)}
 .fl .full{grid-column:1/-1}
@@ -221,11 +231,23 @@ button,label[for]{cursor:pointer}
 <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <form class="sheet" id="form">
     <h2 id="dlgT">Add a car</h2>
-    <div class="frame" id="frame"><img id="prev" alt=""><div class="none" id="noPhoto">No photo yet</div><div class="hint" id="hint">Drag to position</div></div>
-    <div class="ptools" id="ptools">
-      <span>Zoom</span><input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="Zoom">
+    <div class="frame" id="frame"><img id="prev" alt=""><div class="grid3"></div><div class="none" id="noPhoto">No photo yet</div><div class="hint" id="hint">Drag to move</div></div>
+    <div class="ptools">
+      <span>Zoom</span><input type="range" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+    </div>
+    <div class="ptools">
+      <span>Straighten</span><input type="range" id="tilt" min="-20" max="20" step="0.5" value="0" aria-label="Straighten">
+      <button type="button" class="btn sm" id="rotL" aria-label="Rotate left">⟲</button><button type="button" class="btn sm" id="rotR" aria-label="Rotate right">⟳</button>
+    </div>
+    <div class="ptools">
       <label class="btn sm" for="photo">Change photo</label>
       <input type="file" id="photo" accept="image/*" hidden>
+      <button type="button" class="btn sm" id="resetPos">Reset</button>
+    </div>
+    <div class="readbar" id="readbar" hidden>
+      <span id="readTxt">Fit the car's name inside the box, then tap Read name.</span>
+      <button type="button" class="btn sm go" id="readBtn">🔍 Read name</button>
+      <div class="prog" id="readProg" hidden style="flex-basis:100%"><i></i></div>
     </div>
     <div class="fl">
       <label class="full">Name<input id="fName" placeholder="e.g. '67 Camaro" autocomplete="off"></label>
@@ -307,8 +329,35 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const purl=p=>URL0+'/storage/v1/object/public/photos/'+String(p).split('/').map(encodeURIComponent).join('/');
 const sub=c=>[c.series,c.year,c.color].filter(Boolean).join(' · ')+((+c.qty>1)?' · ×'+c.qty:'');
 const num=(v,d,lo,hi)=>{v=parseFloat(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
-function parsePos(s){const a=String(s||'').split(',');return {x:num(a[0],50,0,100),y:num(a[1],50,0,100),z:num(a[2],1,1,3)}}
-function posCss(p){return `object-position:${p.x}% ${p.y}%;transform:scale(${p.z});transform-origin:${p.x}% ${p.y}%`}
+const prog=(id,f)=>{const el=$(id);if(f==null){el.hidden=true;return}el.hidden=false;el.firstElementChild.style.width=Math.round(Math.min(1,f)*100)+'%'};
+
+/* ---------- photo framing: offset (ox,oy as fraction of box), zoom z, rotation r (deg), image aspect a ----------
+   The box is 4 wide × 3 tall. The photo (a wide × 1 tall) is rotated by r and scaled so it always covers the box. */
+const defPos=()=>({ox:0,oy:0,z:1,r:0,a:0});
+function parsePos(s){const v=String(s||'').split(',');if(v.length<5)return defPos();return {ox:num(v[0],0,-2,2),oy:num(v[1],0,-2,2),z:num(v[2],1,1,4),r:num(v[3],0,-720,720),a:num(v[4],0,0,20)}}
+const fmtPos=p=>[p.ox.toFixed(4),p.oy.toFixed(4),p.z.toFixed(3),p.r.toFixed(1),p.a.toFixed(4)].join(',');
+function geom(p){const t=p.r*Math.PI/180,c=Math.abs(Math.cos(t)),s=Math.abs(Math.sin(t));return {t,c,s,sc:Math.max((4*c+3*s)/p.a,4*s+3*c)*p.z}}
+function clampPos(p){
+  if(!p.a)return;const {t,c,s,sc}=geom(p);
+  let X=p.ox*4,Y=p.oy*3;const u0=X*Math.cos(t)+Y*Math.sin(t),v0=-X*Math.sin(t)+Y*Math.cos(t);
+  const mu=Math.max(0,(sc*p.a-(4*c+3*s))/2),mv=Math.max(0,(sc-(4*s+3*c))/2);
+  const u=Math.max(-mu,Math.min(mu,u0)),v=Math.max(-mv,Math.min(mv,v0));
+  p.ox=(u*Math.cos(t)-v*Math.sin(t))/4;p.oy=(u*Math.sin(t)+v*Math.cos(t))/3;
+}
+function posStyle(p){
+  if(!p.a)return {cls:'',css:''};
+  const {sc}=geom(p);
+  return {cls:'xf',css:`left:calc(50% + ${(p.ox*100).toFixed(3)}%);top:calc(50% + ${(p.oy*100).toFixed(3)}%);width:${(sc*p.a/4*100).toFixed(3)}%;height:${(sc/3*100).toFixed(3)}%;transform:translate(-50%,-50%) rotate(${p.r}deg)`};
+}
+function imgTag(c){const st=posStyle(parsePos(c.pos));return `<img loading="lazy" alt="" class="${st.cls}" src="${esc(purl(c.photo))}" style="${st.css}">`}
+async function renderBox(src,p,W=1600){ // draws exactly what's inside the box into a picture
+  const bmp=await createImageBitmap(src);const q={...p,a:p.a||bmp.width/bmp.height};
+  const {t,sc}=geom(q),H=Math.round(W*3/4),k=W/4;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';
+  x.translate(W/2+q.ox*W,H/2+q.oy*H);x.rotate(t);x.drawImage(bmp,-sc*q.a*k/2,-sc*k/2,sc*q.a*k,sc*k);
+  return await new Promise(r=>cv.toBlob(b=>r(b),'image/jpeg',.92));
+}
 
 /* ---------- render ---------- */
 function render(){
@@ -326,6 +375,8 @@ function render(){
   $('sOwned').textContent=owned.reduce((n,c)=>n+(+c.qty||1),0);
   $('sWish').textContent=wish;$('sTH').textContent=cars.filter(c=>c.th).length;
   $('nCol').textContent=owned.length;$('nWish').textContent=wish;
+  const unnamed=cars.filter(c=>c.photo&&!c.name).length;
+  $('readAll').hidden=!unnamed||readingAll;$('readAll').textContent=`🔍 Read names for ${unnamed} unnamed car${unnamed===1?'':'s'}`;
   for(const t of $('tabs').children)t.setAttribute('aria-selected',t.dataset.t===tab);
   $('secT').firstChild.textContent={col:'Collection',gal:'Gallery',wish:'Wishlist'}[tab];
   const g=$('grid');g.classList.toggle('gal',tab==='gal');
@@ -341,10 +392,10 @@ function render(){
     return;
   }
   if(tab==='gal'){
-    g.innerHTML=gal.map((c,i)=>`<button class="tile" data-i="${i}" aria-label="${esc(c.name||'Unnamed car')}"><img loading="lazy" alt="" src="${esc(purl(c.photo))}" style="${posCss(parsePos(c.pos))}">${c.th?'<span class="tag">TH</span>':''}</button>`).join('');
+    g.innerHTML=gal.map((c,i)=>`<button class="tile" data-i="${i}" aria-label="${esc(c.name||'Unnamed car')}">${imgTag(c)}${c.th?'<span class="tag">TH</span>':''}</button>`).join('');
     return;
   }
-  g.innerHTML=shown.map(c=>`<button class="car" data-id="${esc(c.id)}"><div class="ph">${c.photo?`<img loading="lazy" alt="" src="${esc(purl(c.photo))}" style="${posCss(parsePos(c.pos))}">`:CAR}${c.th?'<span class="tag">TH</span>':''}</div><div class="info"><h3>${esc(c.name)||'<i>Unnamed car</i>'}</h3><p>${esc(sub(c))||'Tap to add details'}</p></div></button>`).join('');
+  g.innerHTML=shown.map(c=>`<button class="car" data-id="${esc(c.id)}"><div class="ph">${c.photo?imgTag(c):CAR}${c.th?'<span class="tag">TH</span>':''}</div><div class="info"><h3>${esc(c.name)||'<i>Unnamed car</i>'}</h3><p>${esc(sub(c))||'Tap to add details'}</p></div></button>`).join('');
 }
 
 /* ---------- data (Supabase) ---------- */
@@ -360,7 +411,7 @@ async function saveCar(c){
   if(noPos)delete row.pos;
   let {data,error}=await sb.from('cars').upsert(row).select().single();
   if(error&&/pos/.test(error.message)&&!noPos){noPos=true;delete row.pos;({data,error}=await sb.from('cars').upsert(row).select().single());
-    if(!error)status('Saved — but photo position wasn’t kept. Run update.sql in Supabase once to fix that.')}
+    if(!error)status('Saved — but photo framing wasn’t kept. Run update.sql in Supabase once to fix that.')}
   if(error)throw new Error(error.message);
   if(noPos&&c.pos)data.pos=c.pos;
   const i=cars.findIndex(x=>x.id===data.id);if(i>=0)cars[i]=data;else cars.push(data);
@@ -372,6 +423,7 @@ async function upload(blob){
   if(error)throw new Error('Photo upload failed: '+error.message);
   return path;
 }
+async function photoBlob(path){const r=await fetch(purl(path));if(!r.ok)throw new Error('couldn’t download the photo ('+r.status+')');return await r.blob()}
 
 /* ---------- sign in ---------- */
 function showLogin(){$('login').classList.add('open');$('signOut').hidden=true;$('who').textContent=''}
@@ -397,7 +449,7 @@ $('signOut').onclick=async()=>{await sb.auth.signOut();me=null;cars=[];render();
 let lbIds=[];
 function openLb(i){
   lbIds=gal.map(c=>c.id);
-  $('strip').innerHTML=gal.map(c=>`<figure class="sl"><div><img alt="" src="${esc(purl(c.photo))}"></div><figcaption><b>${esc(c.name)||'Unnamed car'}</b><small>${esc(sub(c))||'No details yet'}${c.th?' · Treasure hunt':''}</small></figcaption></figure>`).join('');
+  $('strip').innerHTML=gal.map(c=>{const p=parsePos(c.pos);return `<figure class="sl"><div><img alt="" src="${esc(purl(c.photo))}" style="transform:rotate(${Math.round(p.r/90)*90}deg)"></div><figcaption><b>${esc(c.name)||'Unnamed car'}</b><small>${esc(sub(c))||'No details yet'}${c.th?' · Treasure hunt':''}</small></figcaption></figure>`}).join('');
   $('lb').classList.add('open');document.body.style.overflow='hidden';
   requestAnimationFrame(()=>{const st=$('strip');st.scrollLeft=i*st.clientWidth;count()});
 }
@@ -413,7 +465,7 @@ $('lbEdit').onclick=()=>{const c=cars.find(x=>x.id===lbIds[cur()]);closeLb();if(
 async function shrink(file){
   try{
     const bmp=await createImageBitmap(file);
-    const m=1400,k=Math.min(1,m/Math.max(bmp.width,bmp.height));
+    const m=2000,k=Math.min(1,m/Math.max(bmp.width,bmp.height));
     const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
     cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
     const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.88));
@@ -423,62 +475,76 @@ async function shrink(file){
   throw new Error('That photo format can’t be read here. Try a JPEG or PNG.');
 }
 
-/* ---------- position editor (drag + zoom) ---------- */
-let pos={x:50,y:50,z:1};
-function applyPos(){$('prev').style.cssText=posCss(pos);$('zoom').value=pos.z}
+/* ---------- framing editor ---------- */
+let pos=defPos();
+function applyPos(){
+  const im=$('prev');clampPos(pos);const st=posStyle(pos);
+  im.className=st.cls;im.style.cssText=st.css;
+  $('zoom').value=pos.z;const fine=((pos.r%90)+135)%90-45;$('tilt').value=fine;
+}
+$('prev').addEventListener('load',()=>{const im=$('prev');if(im.naturalWidth){pos.a=im.naturalWidth/im.naturalHeight;applyPos()}});
 (()=>{
   const f=$('frame');let drag=null;
-  f.addEventListener('pointerdown',e=>{if($('prev').hidden)return;f.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};$('hint').hidden=true});
+  f.addEventListener('pointerdown',e=>{if($('prev').hidden||!pos.a)return;f.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};$('hint').hidden=true});
   f.addEventListener('pointermove',e=>{
-    if(!drag)return;const im=$('prev');const W=f.clientWidth,H=f.clientHeight;
-    const nw=im.naturalWidth||W,nh=im.naturalHeight||H,s=Math.max(W/nw,H/nh),rw=nw*s,rh=nh*s;
-    const rx=(rw-W)+(pos.z-1)*W,ry=(rh-H)+(pos.z-1)*H;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
-    if(rx>1)pos.x=Math.min(100,Math.max(0,pos.x-dx/rx*100*pos.z));
-    if(ry>1)pos.y=Math.min(100,Math.max(0,pos.y-dy/ry*100*pos.z));
-    applyPos();
+    if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+    pos.ox+=dx/f.clientWidth;pos.oy+=dy/f.clientHeight;applyPos();
   });
   const end=()=>{drag=null};f.addEventListener('pointerup',end);f.addEventListener('pointercancel',end);
-  $('zoom').addEventListener('input',()=>{pos.z=num($('zoom').value,1,1,3);applyPos()});
+  $('zoom').addEventListener('input',()=>{pos.z=num($('zoom').value,1,1,4);applyPos()});
+  $('tilt').addEventListener('input',()=>{const base=Math.round(pos.r/90)*90;pos.r=base+num($('tilt').value,0,-20,20);applyPos()});
+  $('rotR').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+90)%360;applyPos()};
+  $('rotL').onclick=()=>{pos.r=(Math.round(pos.r/90)*90+270)%360;applyPos()};
+  $('resetPos').onclick=()=>{pos={...defPos(),a:pos.a};applyPos()};
 })();
 
-/* ---------- read text from the photo (on this device, no AI service) ---------- */
-const JUNK=/hot ?wheels|mattel|warning|choking|hazard|small parts|not for|children|under 3|\bages?\b|\byears\b|\bans\b|\bmade in\b|china|malaysia|thailand|collect|www\.|\.com|©|®|™|barcode|recycl|toy ?#|new for|for ages|attention|achtung|advertencia|avertissement|piezas|pi[eè]ces|kleine/i;
-let ocrLib=null,ocrTok=0;
-const MODELS='https://cdn.jsdelivr.net/npm/@gutenye/ocr-models@1.4.2/assets/';
-function loadOcr(){
+/* ---------- reading text (PaddleOCR, runs on this device — no AI service) ---------- */
+const JUNK=/warning|choking|hazard|small parts|not for|children|under 3|\bages?\b|\byears\b|\bans\b|\bmade in\b|china|malaysia|thailand|indonesia|collect|www\.|\.com|©|®|™|barcode|recycl|toy ?#|new for|for ages|attention|achtung|advertencia|avertissement|piezas|pi[eè]ces|kleine/i;
+const STRIP=/\b(die-?cast|[a-z]{1,4}\/m[eé]tal|real ?riders|mattel|hot ?wheels|premium|car ?culture)\b/gi;
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',MODELS='https://cdn.jsdelivr.net/npm/@gutenye/ocr-models@1.4.2/assets/';
+const PARTS=[['ocr.js',10.4e6],[ORT+'ort-wasm-simd-threaded.wasm',14.9e6],[MODELS+'ch_PP-OCRv4_det_infer.onnx',4.75e6],[MODELS+'ch_PP-OCRv4_rec_infer.onnx',10.8e6]];
+let ocrLib=null;
+async function grab(url,est,done,onP){
+  const r=await fetch(url);if(!r.ok)throw new Error(`download failed (${r.status}) for ${url.split('/').pop()}`);
+  if(!r.body||!r.body.getReader){const b=new Uint8Array(await r.arrayBuffer());onP(done+est);return b}
+  const rd=r.body.getReader(),chunks=[];let n=0;
+  for(;;){const {done:d,value}=await rd.read();if(d)break;chunks.push(value);n+=value.length;onP(done+Math.min(n,est))}
+  const out=new Uint8Array(n);let o=0;for(const c of chunks){out.set(c,o);o+=c.length}return out;
+}
+function loadOcr(onP=()=>{}){
   if(ocrLib)return ocrLib;
-  ocrLib=new Promise((res,rej)=>{
-    const s=document.createElement('script');s.src='ocr.js';
-    s.onload=async()=>{try{
-      const {Ocr,ort}=window.GarageOCR;
-      ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';ort.env.wasm.numThreads=1;
-      res(await Ocr.create({models:{detectionPath:MODELS+'ch_PP-OCRv4_det_infer.onnx',recognitionPath:MODELS+'ch_PP-OCRv4_rec_infer.onnx',dictionaryPath:MODELS+'ppocr_keys_v1.txt'}}));
-    }catch(e){rej(e)}};
-    s.onerror=rej;document.head.appendChild(s);
-  });
+  ocrLib=(async()=>{
+    const total=PARTS.reduce((s,p)=>s+p[1],0);let done=0;const tick=n=>onP(n/total);const bufs=[];
+    for(const [u,est] of PARTS){bufs.push(await grab(u,est,done,tick));done+=est}
+    const url=URL.createObjectURL(new Blob([bufs[0]],{type:'text/javascript'}));
+    await new Promise((res,rej)=>{const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>rej(new Error('the text reader file (ocr.js) didn’t load'));document.head.appendChild(s)});
+    if(!window.GarageOCR)throw new Error('ocr.js is missing or out of date — upload it to your GitHub repo');
+    const {Ocr,ort}=window.GarageOCR;
+    ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.wasm.wasmBinary=bufs[1];
+    const o=await Ocr.create({models:{detectionPath:bufs[2],recognitionPath:bufs[3],dictionaryPath:MODELS+'ppocr_keys_v1.txt'}});
+    onP(1);return o;
+  })();
   ocrLib.catch(()=>{ocrLib=null});
   return ocrLib;
 }
-const STRIP=/\b(die-?cast|[a-z]{0,3}\/?m[eé]tal|real ?riders|mattel|hot ?wheels|premium|car ?culture)\b/gi;
 function tc(t){return t===t.toUpperCase()&&/[A-Z]{3}/.test(t)?t.toLowerCase().replace(/(^|[\s\-/(])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Hw|Gt|Gtr|Gti|Gto|Rs|Rx|Bmw|Vw|Usa|Jdm|Amg|Trd|Srt|Sti|Wrx|Nsx|Ss|Rt|Suv|Ii|Iii|Iv|4x4)\b/g,m=>m.toUpperCase()):t}
-function clean(t){return t.replace(STRIP,' ').replace(/[|_~`^*<>{}\[\]\\]/g,' ').replace(/\s+/g,' ').replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9')!]+$/g,'').trim()}
-async function ocr(blob){
-  const limit=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),90000));
-  const w=await Promise.race([loadOcr(),limit]);
+function clean(t){return t.replace(/^[a-z]{1,4}\/?m[eé]tal(?=\s|real|$)/i,' ').replace(/real ?riders/gi,' ').replace(STRIP,' ').replace(/[|_~`^*<>{}\[\]\\]/g,' ').replace(/\s+/g,' ').replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9')!]+$/g,'').trim()}
+async function ocr(blob,onP){
+  const w=await loadOcr(onP);
   const url=URL.createObjectURL(blob);
-  let r;try{r=await Promise.race([w.detect(url),limit])}finally{URL.revokeObjectURL(url)}
+  let r;try{r=await w.detect(url)}finally{URL.revokeObjectURL(url)}
   const lines=Array.isArray(r)?r:(r.texts||r.lines||[]);
-  const seen=new Set(),cands=[],years=[];let series='';
+  const seen=new Set(),cands=[],years=[],raw=[];let series='';
   for(const l of lines){
+    raw.push(l.text||'');
     const t=clean(l.text||'');const conf=(l.mean??l.score??1)*100;
     const y=t.match(/\b(19[6-9]\d|20[0-4]\d)\b/);
-    if(t.length<3||t.length>48||conf<60||JUNK.test(t))continue;
+    if(t.length<3||t.length>48||conf<55||JUNK.test(t))continue;
     const letters=(t.match(/[A-Za-z]/g)||[]).length;if(letters<3||letters/t.length<.45)continue;
     const k=t.toLowerCase();if(seen.has(k))continue;seen.add(k);
     if(/^hw|^team ?transport|^fast ?& ?furious|^boulevard|^id\b/i.test(t)){
       const yy=t.match(/(19[6-9]\d|20[0-4]\d)(?!\d)/);if(yy)years.push(yy[1]);
-      if(!series){let v=t.replace(/(19|20)\d\d(?!\d)/,'').trim();if(/^hw\S/i.test(v))v='HW '+v.slice(2);series=tc(v.toUpperCase()===v?v:v).replace(/^Hw\b/,'HW')}
+      if(!series){let v=t.replace(/(19|20)\d\d(?!\d)/,'').trim();if(/^hw\S/i.test(v))v='HW '+v.slice(2);series=tc(v).replace(/^Hw\b/,'HW')}
       continue}
     let h=0;if(Array.isArray(l.box)){const ys=l.box.map(p=>p[1]);h=Math.max(...ys)-Math.min(...ys)}
     cands.push({t,y:y&&y[1],score:conf+h*.3});
@@ -486,25 +552,65 @@ async function ocr(blob){
   cands.sort((a,b)=>b.score-a.score);
   const top=cands.slice(0,6);
   const year=years[0]||(top.slice(1).find(c=>c.y&&c.t.length<12)||{}).y||'';
-  return {top:top.map(c=>tc(c.t)),series,year};
+  return {top:top.map(c=>tc(c.t)),series,year,raw};
 }
-async function readText(blob){
-  const tok=++ocrTok;const box=$('sugg');
-  box.hidden=false;box.textContent='Reading text on the photo…';
+const loadMsg=f=>f<1?`Downloading the text reader (first time only)… ${Math.round(f*100)}%`:'Reading…';
+
+/* one car, inside the box */
+let readTok=0,autoName='';
+async function readBox(){
+  const tok=++readTok;const txt=$('readTxt'),box=$('sugg');
+  if(!pos.a)return;
+  txt.className='';txt.textContent=ocrLib?'Reading the text in the box…':loadMsg(0);$('readBtn').disabled=true;box.hidden=true;box.textContent='';
   try{
-    const {top,series,year}=await ocr(blob);if(tok!==ocrTok)return;
-    if(series&&!$('fSeries').value.trim())$('fSeries').value=series;
-    if(year&&!$('fYear').value.trim())$('fYear').value=year;
-    if(!top.length){box.hidden=true;box.textContent='';return}
-    if(!$('fName').value.trim())$('fName').value=top[0];
-    box.textContent='Found on photo:';
-    for(const t of top){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('fName').value=t;$('fName').focus()};box.appendChild(b)}
-  }catch(e){if(tok===ocrTok){box.hidden=true;box.textContent=''}}
+    const src=shrunk||(editing?.photo?await photoBlob(editing.photo):null);if(!src)throw new Error('no photo');
+    const crop=await renderBox(src,pos);
+    const r=await ocr(crop,f=>{if(tok===readTok){prog('readProg',f<1?f:null);txt.textContent=loadMsg(f)}});
+    if(tok!==readTok)return;prog('readProg',null);
+    if(r.series&&!$('fSeries').value.trim())$('fSeries').value=r.series;
+    if(r.year&&!$('fYear').value.trim())$('fYear').value=r.year;
+    if(!r.top.length){txt.textContent=r.raw.length?'Found text, but nothing that looks like a name. Zoom in on the name and try again.':'No text found in the box. Zoom in on the name and try again.';return}
+    const cur=$('fName').value.trim();if(!cur||cur===autoName){$('fName').value=r.top[0];autoName=r.top[0]}
+    txt.textContent='Done — check the name. Not right? Tap another suggestion or adjust the box and read again.';
+    box.hidden=false;box.textContent='Found:';
+    for(const t of r.top){const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{$('fName').value=t;autoName=t;$('fName').focus()};box.appendChild(b)}
+  }catch(e){if(tok===readTok){prog('readProg',null);txt.className='bad';txt.textContent='Couldn’t read text: '+(e&&e.message||e)}}
+  finally{if(tok===readTok)$('readBtn').disabled=false}
 }
+$('readBtn').onclick=readBox;
+
+/* many cars, whole photo (or the box you saved) */
+let readingAll=false;
+async function readCars(list,label){
+  let named=0,fail=0,lastErr='';
+  for(const [i,c] of list.entries()){
+    status(`${label} ${i+1} of ${list.length}…`);
+    try{
+      const p=parsePos(c.pos);const b=c._blob||await photoBlob(c.photo);
+      const img=p.a?await renderBox(b,p):b;
+      const r=await ocr(img,f=>{if(f<1){prog('bulkProg',f);status(loadMsg(f))}else prog('bulkProg',(i+1)/list.length)});
+      prog('bulkProg',(i+1)/list.length);
+      const live=cars.find(x=>x.id===c.id)||c;const u={...live};delete u._blob;let ch=false;
+      if(r.top[0]&&!u.name){u.name=r.top[0];named++;ch=true}
+      if(r.series&&!u.series){u.series=r.series;ch=true}
+      if(r.year&&!u.year){u.year=r.year;ch=true}
+      if(ch)await saveCar(u);
+    }catch(e){fail++;lastErr=e&&e.message||String(e)}
+  }
+  prog('bulkProg',null);
+  return {named,fail,lastErr};
+}
+$('readAll').onclick=async()=>{
+  if(readingAll||!ready())return;readingAll=true;render();
+  const list=cars.filter(c=>c.photo&&!c.name);
+  const {named,fail,lastErr}=await readCars(list,'Reading car');
+  readingAll=false;render();
+  status(`Named ${named} of ${list.length} car${list.length===1?'':'s'}.`+(fail?` ${fail} couldn’t be read — ${lastErr}`:'')+(list.length-named-fail>0?' The rest had no readable name: open them, frame the name and tap Read name.':''));
+};
 
 /* ---------- form ---------- */
 function openForm(c){
-  editing=c||null;newPhoto=null;shrunk=null;ocrTok++;$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
+  editing=c||null;newPhoto=null;shrunk=null;readTok++;autoName='';$('err').textContent='';$('sugg').hidden=true;$('sugg').textContent='';
   $('dlgT').textContent=c?'Edit car':'Add a car';
   $('fName').value=c?.name||'';$('fSeries').value=c?.series||'';$('fYear').value=c?.year||'';
   $('fColor').value=c?.color||'';$('fCond').value=c?.cond||'';$('fStatus').value=c?.status||(tab==='wish'?'wish':'owned');
@@ -514,13 +620,19 @@ function openForm(c){
   $('tip').hidden=!/iPhone|iPad|iPod/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
   $('dlg').classList.add('open');
 }
-function setPrev(u){const p=$('prev');if(u){p.src=u;p.hidden=false;$('noPhoto').hidden=true;$('hint').hidden=false;$('ptools').querySelector('input[type=range]').disabled=false}else{p.hidden=true;p.removeAttribute('src');$('noPhoto').hidden=false;$('hint').hidden=true;$('zoom').disabled=true}applyPos()}
-async function usePhoto(f){
-  newPhoto=f;shrunk=null;pos={x:50,y:50,z:1};setPrev(URL.createObjectURL(f));
-  try{shrunk=await shrink(f)}catch(e){$('err').textContent=e.message;return}
-  readText(shrunk);
+function setPrev(u){
+  const p=$('prev'),has=!!u;
+  if(has){p.src=u;p.hidden=false}else{p.hidden=true;p.removeAttribute('src')}
+  $('noPhoto').hidden=has;$('hint').hidden=!has;$('readbar').hidden=!has;
+  for(const id of ['zoom','tilt','rotL','rotR','resetPos'])$(id).disabled=!has;
+  $('readTxt').className='';$('readTxt').textContent='Fit the car’s name inside the box, then tap Read name.';prog('readProg',null);
+  applyPos();
 }
-const close=()=>{$('dlg').classList.remove('open');editing=null;ocrTok++};
+async function usePhoto(f){
+  newPhoto=f;shrunk=null;pos=defPos();setPrev(URL.createObjectURL(f));
+  try{shrunk=await shrink(f)}catch(e){$('err').textContent=e.message}
+}
+const close=()=>{$('dlg').classList.remove('open');editing=null;readTok++};
 const ready=()=>{if(!me){showLogin();return false}return true};
 
 $('addFile').onchange=async()=>{const f=$('addFile').files[0];$('addFile').value='';if(!f||!ready())return;openForm();await usePhoto(f)};
@@ -545,7 +657,7 @@ $('form').onsubmit=async e=>{
     const c=editing?{...editing}:{id:uid(),added:Date.now()};
     const old=c.photo;
     if(newPhoto)c.photo=await upload(shrunk||await shrink(newPhoto));
-    Object.assign(c,{name:$('fName').value.trim(),series:$('fSeries').value.trim(),year:$('fYear').value.trim(),color:$('fColor').value.trim(),cond:$('fCond').value,status:$('fStatus').value,qty:$('fQty').value.trim(),th:$('fTH').checked,notes:$('fNotes').value.trim(),pos:c.photo?`${pos.x.toFixed(1)},${pos.y.toFixed(1)},${pos.z.toFixed(2)}`:null});
+    Object.assign(c,{name:$('fName').value.trim(),series:$('fSeries').value.trim(),year:$('fYear').value.trim(),color:$('fColor').value.trim(),cond:$('fCond').value,status:$('fStatus').value,qty:$('fQty').value.trim(),th:$('fTH').checked,notes:$('fNotes').value.trim(),pos:c.photo&&pos.a?fmtPos(pos):null});
     await saveCar(c);
     if(newPhoto&&old)sb.storage.from('photos').remove([old]);
     close();
@@ -563,22 +675,20 @@ $('cfmYes').onclick=async()=>{
   cars=cars.filter(x=>x.id!==c.id);close();render();
 };
 
+/* bulk import: upload all, then read each whole photo */
 $('bulk').onchange=async()=>{
   const files=[...$('bulk').files];$('bulk').value='';
-  if(!files.length||!ready())return;
-  let ok=0,bad=0,named=0;
+  if(!files.length||!ready()||readingAll)return;
+  readingAll=true;render();
+  const added=[];let bad=0;
   for(const [i,f] of files.entries()){
-    status(`Uploading photo ${i+1} of ${files.length}…`);
-    try{
-      const sm=await shrink(f);const p=await upload(sm);
-      const c={id:uid(),added:Date.now()+i,photo:p,status:'owned'};
-      status(`Photo ${i+1} of ${files.length}: reading the card…`);
-      try{const r=await ocr(sm);if(r.top[0]){c.name=r.top[0];named++}if(r.series)c.series=r.series;if(r.year)c.year=r.year}catch(e){}
-      await saveCar(c);ok++;
-    }catch(e){bad++}
+    status(`Uploading photo ${i+1} of ${files.length}…`);prog('bulkProg',i/files.length);
+    try{const b=await shrink(f);const p=await upload(b);const c={id:uid(),added:Date.now()+i,photo:p,status:'owned'};await saveCar(c);added.push({...c,_blob:b})}catch(e){bad++}
   }
-  const left=ok-named;
-  status(`Imported ${ok} photo${ok===1?'':'s'}${named?` — ${named} named from the card`:''}${bad?`, ${bad} failed`:''}.${left?` Tap “Needs details” to name the other ${left}.`:' Check the names look right.'}`);
+  const {named,fail,lastErr}=await readCars(added,'Reading card');
+  readingAll=false;render();
+  const left=added.length-named;
+  status(`Imported ${added.length} photo${added.length===1?'':'s'}${named?` — ${named} named from the card`:''}${bad?`, ${bad} failed to upload`:''}.`+(fail?` Text reading failed: ${lastErr}.`:'')+(left?` ${left} still need a name: open one, frame the name in the box and tap Read name.`:' Check the names look right.'));
 };
 
 render();
